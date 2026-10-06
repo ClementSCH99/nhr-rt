@@ -1,12 +1,18 @@
 # NHR Remote Testing roadmap
 
-**Last updated:** October 2, 2026
+**Last updated:** October 5, 2026
 
 **Current release:** v0.2.0
 
-**Current phase:** Milestone 6 on `main`; supervised SoP observations recorded, Milestone 7 open
+**Current phase:** M1–M6 implemented; M7 evidence consolidation and audit preparation; M6.5 excluded
 
 **Target release:** v0.3.0
+
+The October 5 [roadmap/code/evidence comparison](docs/V0_3_0_READINESS_REVIEW.md)
+records the current 238-pass software baseline, additional physical evidence,
+delivered extensions and the remaining audit/release work. The operator accepts
+the implemented features for the current bench need. M7 has substantial reused
+acceptance inputs but is not yet closed as a release gate.
 
 ## Operator consolidation before M6
 
@@ -380,7 +386,11 @@ weakening approved static limits.
 - legacy current- and power-regulation tests do not regress;
 - stale SoP produces the documented stop behavior and evidence.
 
-### M6.5 — BMS-requested charge current (later)
+### M6.5 — BMS-requested charge current (excluded from Phase 2)
+
+**Disposition — October 5, 2026:** deferred by the operator because it requires
+hardware setup changes. It is outside Expansion Phase 2 and is not a v0.3.0
+release requirement.
 
 A later, separately approved stage type will use a BMS current request as its
 charge setpoint. It may reuse M6's transport-independent numeric source reader,

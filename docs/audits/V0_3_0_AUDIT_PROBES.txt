@@ -1,0 +1,463 @@
+"""Temporary read-only-source audit probes. Simulators and localhost only."""
+from __future__ import annotations
+import csv, json, math, runpy, socket, sys, threading, time, uuid
+from pathlib import Path
+from dataclasses import replace
+from datetime import datetime, timezone
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'src'))
+from nhr9300.instrument import NHR9300
+from nhr9300.backends.simulator import SimulatedBackend
+from nhr9300.interlocks import StaticInterlockProvider, CallbackInterlockProvider, validate_interlocks
+from nhr9300.types import SafetyLimits, Setpoints, OperatingState, InterlockSignal
+from nhr9300.profiles import load_workflow_profile, validate_workflow_profile
+from nhr9300.external_interlocks import ExternalInterlockManager, ExternalInterlockRule
+from nhr9300.sequences import validate_profile_points, ProfilePoint
+from nhr9300.service import InstrumentManager, build_server
+from nhr9300.errors import NHREvidencePersistenceError
+from nhr9300.client import ManagedEventObserver, NHRServiceClient
+from nhr9300.dynamic_control import SoPController, SoPConfiguration
+
+OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
+helpers = runpy.run_path(str(ROOT / 'tests/test_workflow_service.py'))
+results = []
+LIMITS = SafetyLimits(10,100,1000,10,80,1000,approved=True,profile_name='audit-simulator')
+
+def manager(name):
+    d=OUT/name; d.mkdir(parents=True, exist_ok=True)
+    p=helpers['_profile'](d/'workflow.json')
+    cfg=helpers['_config'](d,p)
+    m=InstrumentManager(cfg)
+    return m,m.get('sim-remote').workflow_controller,cfg
+
+def drop_fake(c):
+    c._active_run_id=None; c._runs.clear(); c._stops.clear(); c._threads.clear()
+
+def inject_fake(c):
+    rid=str(uuid.uuid4()); c._active_run_id=rid
+    c._runs[rid]={'run_id':rid,'state':'running','stop_requested':False,
+        'stop_cause':None,'final_safe_state':{'verified':False}}
+    c._stops[rid]=threading.Event()
+    return rid
+
+def facade(backend=None):
+    b=backend or SimulatedBackend('audit')
+    i=NHR9300('audit',b,interlocks=[StaticInterlockProvider()]); i.connect()
+    i.configure_safety_limits(LIMITS); i.arm(30); i.read_measurement()
+    return i,b
+
+def active_setpoints():
+    return Setpoints(state=OperatingState.CHARGE,current=2,voltage=100,power=500,
+        current_enabled=True,voltage_enabled=True,power_enabled=True)
+
+def run(name,fn):
+    try:
+        value=fn(); results.append({'probe':name,'status':'observed','result':value})
+    except Exception as e:
+        results.append({'probe':name,'status':'probe_error','error':f'{type(e).__name__}: {e}'})
+
+def start_persist_failure():
+    m,c,cfg=manager('start-persist'); request=dict(request_id=str(uuid.uuid4()),
+        workflow_id='approved-rest-v1',bundle_digest=cfg['workflow_registry'][0]['expected_bundle_digest'],operator_acknowledgement='')
+    original=c._persist
+    def fail(*a): raise NHREvidencePersistenceError('injected disk failure')
+    c._persist=fail
+    try:
+        try: c.start(**request)
+        except NHREvidencePersistenceError: pass
+        prior,created=c.start(**request)
+        value={'active':c.active,'retry_state':prior['state'],'retry_created':created,
+            'execution_thread_exists':prior['run_id'] in c._threads}
+        assert value=={'active':True,'retry_state':'accepted','retry_created':False,'execution_thread_exists':False}
+        return value
+    finally: c._persist=original; drop_fake(c); m.close()
+
+def stop_persist_failure():
+    m,c,cfg=manager('stop-persist'); rid=inject_fake(c); old=c._persist
+    def fail(*a): raise NHREvidencePersistenceError('injected disk failure')
+    try:
+        c._persist=fail
+        try: c.stop(rid)
+        except NHREvidencePersistenceError: pass
+        c._persist=old
+        _,first=c.stop(rid)
+        value={'cooperative_event':c._stops[rid].is_set(),'retry_first_request':first,
+            'fallback_monitor_exists':rid in c._stop_monitors}
+        assert value['cooperative_event'] and not first and not value['fallback_monitor_exists']
+        return value
+    finally: c._persist=old; drop_fake(c); m.close()
+
+def fallback_persist_failure():
+    m,c,cfg=manager('fallback-persist'); rid=inject_fake(c); calls=[]; old=c._persist
+    class Alive:
+        def join(self,timeout): pass
+        def is_alive(self): return True
+    c._threads[rid]=Alive()
+    def fail(*a): raise NHREvidencePersistenceError('injected disk failure')
+    try:
+        c._persist=fail
+        with patch.object(c.instrument,'emergency_stop',lambda reason: calls.append(reason)):
+            try: c._enforce_stop_timeout(rid,0.01)
+            except NHREvidencePersistenceError: pass
+        assert not calls
+        return {'deadline_missed':True,'emergency_calls':len(calls)}
+    finally: c._persist=old; drop_fake(c); m.close()
+
+def profile_nonfinite():
+    d=OUT/'numbers'; d.mkdir(exist_ok=True); p=helpers['_profile'](d/'workflow.json')
+    root=json.loads(p.read_text()); root['stages']=[dict(name='cc',type='constant_current',
+        duration_s=0.1,mode='CHARGE',current_a=float('nan'),voltage_v=99,power_w=400,
+        voltage_limit_enabled=True,current_limit_enabled=True,power_limit_enabled=True)]
+    p.write_text(json.dumps(root)); c=load_workflow_profile(p); validate_workflow_profile(c,hardware=True)
+    assert math.isnan(c.stages[0].current_a)
+    root['stages'][0]['current_a']=9; root['workflow_limits']['max_current_a']=float('nan')
+    p.write_text(json.dumps(root)); c=load_workflow_profile(p); validate_workflow_profile(c,hardware=True)
+    return {'nan_active_current_accepted':True,'nan_workflow_max_allows_current_a':c.stages[0].current_a}
+
+def profile_approval_strings():
+    d=OUT/'booleans'; d.mkdir(exist_ok=True); p=helpers['_profile'](d/'workflow.json')
+    root=json.loads(p.read_text()); root['safety_limits']['approved']='false'
+    root['workflow_limits']['approved']='false'; root['watchdog_enabled']='false'
+    p.write_text(json.dumps(root)); c=load_workflow_profile(p); validate_workflow_profile(c,hardware=True)
+    return {'hardware_profile_accepted':True,'safety_approved':c.safety_limits.approved,
+        'workflow_approved':c.workflow_limits.approved,'watchdog_parsed':c.watchdog_enabled}
+
+def source_overflow():
+    e=ExternalInterlockManager(); now=datetime.now(timezone.utc).isoformat()
+    e.submit('bms',dict(sequence=1,timestamp_utc=now,health='ok',signals={'v':90}))
+    try: e.submit('bms',dict(sequence=2,timestamp_utc=now,health='ok',signals={'v':10**400}))
+    except Exception as exc: error=type(exc).__name__
+    reading=e.numeric_signal('bms','v',2)
+    assert error=='OverflowError' and reading['reason'] is None
+    return {'exception':error,'retained_sequence':reading['sequence'],'retained_value':reading['value'],
+        'source_rejection':e.status()['sources'][0]['last_rejection']}
+
+def first_csv_nonfinite():
+    validate_profile_points([ProfilePoint(0,float('nan')),ProfilePoint(1,2)])
+    return {'first_nan_value_accepted':True}
+
+def stalled_worker():
+    i,b=facade(); entered=threading.Event(); release=threading.Event(); stopped=threading.Event()
+    def block(): entered.set(); release.wait(3)
+    t=threading.Thread(target=lambda:i._call(block),daemon=True)
+    s=threading.Thread(target=lambda:(i.emergency_stop('audit'),stopped.set()),daemon=True)
+    try:
+        t.start(); assert entered.wait(1); s.start(); s.join(0.25)
+        value={'emergency_completed_after_250ms':stopped.is_set(),'emergency_thread_waiting':s.is_alive()}
+        assert not stopped.is_set()
+        return value
+    finally: release.set(); t.join(2); s.join(2); i.close()
+
+def active_readback_failure():
+    class ReadbackFault(SimulatedBackend):
+        def read_status(self):
+            if self.enabled: raise RuntimeError('injected readback loss after successful active write')
+            return super().read_status()
+    i,b=facade(ReadbackFault('audit'))
+    try:
+        try:i.configure_setpoints(active_setpoints())
+        except RuntimeError:pass
+        value={'backend_enabled':b.enabled,'facade_may_be_energized':i.may_be_energized}
+        assert b.enabled and not i.may_be_energized
+        return value
+    finally: i.emergency_stop(); i.close()
+
+def failed_emergency_tracking():
+    i,b=facade(); i.configure_setpoints(active_setpoints())
+    def fail(*a):raise RuntimeError('injected write failure')
+    try:
+        with patch.object(b,'set_state',fail),patch.object(b,'set_enabled',fail):
+            try:i.emergency_stop('audit')
+            except Exception:pass
+        value={'backend_enabled':b.enabled,'facade_may_be_energized':i.may_be_energized}
+        assert b.enabled and not i.may_be_energized
+        return value
+    finally: i.emergency_stop(); i.close()
+
+def stop_boolean_and_nan():
+    outputs=[]
+    for index,v in enumerate([float('nan'),float('inf'),True]):
+        d=OUT/f'timeout-{index}'; cfg={'output_dir':str(d),'instruments':[dict(id='fake',backend='ivi',logical_name='NEVER_CONNECT',
+            controlled_stop_policy={'approved':True,'profile_name':'audit','timeout_s':v})]}
+        m=InstrumentManager(cfg)
+        try: outputs.append({'input':str(v),'accepted':m.get('fake').controlled_stop_timeout_s})
+        finally:m.close()
+    return outputs
+
+def generic_interlock_nan():
+    p=CallbackInterlockProvider(lambda:[InterlockSignal('bms',True,float('nan'))])
+    assert validate_interlocks([p],1)
+    return {'nan_monotonic_interlock_accepted':True}
+
+def finite_facade():
+    i,b=facade()
+    try:
+        i.configure_setpoints(replace(active_setpoints(),current=float('nan')))
+        return {'nan_current_written_to_backend':math.isnan(b.setpoints.current)}
+    finally:i.emergency_stop();i.close()
+
+def ipv6_claim():
+    try:
+        server,m=build_server({'output_dir':str(OUT/'ipv6'),'instruments':[]},host='::1',port=0,announce=False)
+    except Exception as exc:return {'advertised_host':'::1','exception':type(exc).__name__,'message':str(exc)}
+    else: server.server_close();m.close();raise AssertionError('IPv6 unexpectedly worked')
+
+def origin_request():
+    from urllib.request import Request,urlopen
+    d=OUT/'origin';d.mkdir(exist_ok=True)
+    profile,cfg,server,m,t,client=helpers['_start_server'](d)
+    try:
+        host,port=server.server_address
+        body=json.dumps(dict(request_id=str(uuid.uuid4()),workflow_id='approved-rest-v1',
+            bundle_digest=cfg['workflow_registry'][0]['expected_bundle_digest'])).encode()
+        request=Request(f'http://{host}:{port}/api/v1/instruments/sim-remote/workflow-runs',data=body,
+            headers={'Content-Type':'text/plain','Origin':'https://audit.invalid','Host':'audit.invalid'})
+        with urlopen(request,timeout=3) as r:
+            result={'response':r.status,'state':json.load(r)['state'],'foreign_origin_and_host_accepted':True}
+        deadline=time.monotonic()+3
+        while m.get('sim-remote').workflow_controller.active and time.monotonic()<deadline:time.sleep(.02)
+        return result
+    finally:server.shutdown();t.join(2);m.close();server.server_close()
+
+def slow_http_shutdown():
+    d=OUT/'slow-http';d.mkdir(exist_ok=True)
+    _,_,server,m,t,_=helpers['_start_server'](d)
+    sock=socket.create_connection(server.server_address,timeout=1)
+    closed=threading.Event(); closer=None
+    try:
+        sock.sendall(b'POST /api/v1/instruments/sim-remote/workflow-runs HTTP/1.0\r\nHost: localhost\r\nContent-Length: 1000\r\n\r\n{}')
+        deadline=time.monotonic()+1
+        while len(server._threads)==0 and time.monotonic()<deadline:time.sleep(.01)
+        server.shutdown();t.join(2);m.close()
+        closer=threading.Thread(target=lambda:(server.server_close(),closed.set()),daemon=True);closer.start();closer.join(.25)
+        return {'server_close_blocked_after_250ms':not closed.is_set(),'incomplete_body_length':1000,
+            'daemon_request_threads':server.daemon_threads,'hypothesis_of_shutdown_join_block_confirmed':not closed.is_set()}
+    finally:
+        sock.close()
+        if closer:closer.join(2)
+
+def observer_unresponsive_peer():
+    from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+    release=threading.Event();connected=threading.Event()
+    class Silent(BaseHTTPRequestHandler):
+        def log_message(self,*a):pass
+        def do_GET(self):
+            self.send_response(200);self.send_header('Content-Type','text/event-stream');self.end_headers()
+            self.wfile.flush();connected.set();release.wait(3)
+    server=ThreadingHTTPServer(('127.0.0.1',0),Silent)
+    t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
+    o=ManagedEventObserver(NHRServiceClient('http://%s:%s'%server.server_address),'audit').start()
+    try:
+        assert connected.wait(1);o.close(timeout_s=.05)
+        assert o._thread.is_alive()
+        return {'close_returned_with_live_observer':o._thread.is_alive()}
+    finally:release.set();o.close(timeout_s=2);server.shutdown();t.join(2);server.server_close()
+
+def closed_controller_accepts_run():
+    m,c,cfg=manager('closed-start');m.close()
+    try:
+        result,created=c.start(request_id=str(uuid.uuid4()),workflow_id='approved-rest-v1',
+            bundle_digest=cfg['workflow_registry'][0]['expected_bundle_digest'],operator_acknowledgement='')
+        assert created
+        deadline=time.monotonic()+3
+        while c.active and time.monotonic()<deadline:time.sleep(.02)
+        return {'created_after_manager_close':created,'terminal_state':c.get(result['run_id'])['state'],
+            'instrument_reconnected':c.instrument.connected}
+    finally:m.close()
+
+def sop_nonfinite_readback():
+    e=ExternalInterlockManager();e.submit('bms',dict(sequence=0,timestamp_utc=datetime.now(timezone.utc).isoformat(),
+        health='ok',signals={'c':200,'d':200}))
+    i,b=facade()
+    controller=SoPController(SoPConfiguration('bms','c','d',2,10,10,2),e,i,LIMITS,500)
+    original=b.read_status
+    def invalid():
+        status=original()
+        return replace(status,setpoints=replace(status.setpoints,power=float('nan')))
+    try:
+        with patch.object(b,'read_status',invalid):controller.apply_base(active_setpoints())
+        return {'nan_power_readback_accepted':True,'applied_w':controller.runtime_limit()['applied_w']}
+    finally:i.emergency_stop();i.close()
+
+def sop_transition_deadline():
+    d=OUT/'sop-transition';d.mkdir(exist_ok=True)
+    p=helpers['_sop_profile'](d/'workflow.json',duration_s=3)
+    cfg=helpers['_config'](d,p);m=InstrumentManager(cfg);managed=m.get('sim-remote');c=managed.workflow_controller
+    c.controlled_stop_timeout_s=.05
+    e=managed.external_interlocks
+    e.submit('bms-main',dict(sequence=1,timestamp_utc=datetime.now(timezone.utc).isoformat(),health='ok',
+        signals={'charge_sop_w':300,'discharge_sop_w':300}))
+    entered=threading.Event();release=threading.Event();original=managed.instrument.disable;calls=[]
+    try:
+        r,_=c.start(request_id=str(uuid.uuid4()),workflow_id='approved-rest-v1',
+            bundle_digest=cfg['workflow_registry'][0]['expected_bundle_digest'],operator_acknowledgement='')
+        deadline=time.monotonic()+3
+        while c.active_sop_limit() is None and time.monotonic()<deadline:time.sleep(.01)
+        assert c.active_sop_limit() is not None
+        def delayed_disable():entered.set();release.wait(3);original()
+        with patch.object(managed.instrument,'disable',delayed_disable),patch.object(managed.instrument,'emergency_stop',lambda reason:calls.append(reason)):
+            e.submit('bms-main',dict(sequence=2,timestamp_utc=datetime.now(timezone.utc).isoformat(),health='ok',
+                signals={'charge_sop_w':0,'discharge_sop_w':300}))
+            assert entered.wait(2)
+            time.sleep(.2)
+            value={'configured_stop_timeout_s':.05,'disable_stall_observation_s':.2,'emergency_calls':len(calls),
+                'fallback_monitor_exists':r['run_id'] in c._stop_monitors,'backend_enabled_during_stall':managed.instrument._backend.enabled}
+            assert not calls and managed.instrument._backend.enabled
+            release.set();deadline=time.monotonic()+3
+            while c.active and time.monotonic()<deadline:time.sleep(.01)
+        return value
+    finally:release.set();m.close()
+
+def transient_snapshot_latch():
+    m,c,cfg=manager('snapshot-race');managed=m.get('sim-remote');e=managed.external_interlocks
+    e.activate([ExternalInterlockRule('v','bms','v','maximum','V','runtime',2,maximum=100)],phase='runtime',latch_runtime=True)
+    e.submit('bms',dict(sequence=0,timestamp_utc=datetime.now(timezone.utc).isoformat(),health='ok',signals={'v':90}))
+    saved=threading.Event();release=threading.Event();old=m.interlock_snapshot;errors=[]
+    def paused(instrument_id):
+        if threading.current_thread().name=='audit-unsafe-submit':saved.set();release.wait(2)
+        return old(instrument_id)
+    def unsafe():
+        try:m.submit_external_snapshot('sim-remote','bms',dict(sequence=1,timestamp_utc=datetime.now(timezone.utc).isoformat(),health='ok',signals={'v':110}))
+        except Exception as exc:errors.append(str(exc))
+    t=threading.Thread(target=unsafe,name='audit-unsafe-submit',daemon=True)
+    try:
+        with patch.object(m,'interlock_snapshot',paused):
+            t.start();assert saved.wait(1)
+            m.submit_external_snapshot('sim-remote','bms',dict(sequence=2,timestamp_utc=datetime.now(timezone.utc).isoformat(),health='ok',signals={'v':90}))
+            release.set();t.join(2)
+        state=e.status();assert not errors and not state['latched']
+        return {'unsafe_snapshot_accepted':True,'subsequent_safe_snapshot_accepted':True,'runtime_latched':state['latched'],
+            'latest_value':state['results'][0]['value']}
+    finally:release.set();t.join(2);e.deactivate();m.close()
+
+def stale_acquisition_renewal_gate():
+    from types import SimpleNamespace
+    from nhr9300.arm_lease import ArmLeaseSupervisor
+    i,b=facade();i.configure_setpoints(active_setpoints());i.set_watchdog(True)
+    try:
+        latest=replace(i.read_measurement(),monotonic_s=time.monotonic()-100)
+        collector=SimpleNamespace(running=True,error=None,latest=SimpleNamespace(measurement=latest))
+        supervisor=ArmLeaseSupervisor(run_id='audit',workflow_id='audit',bundle_digest='audit',instrument=i,
+            collector=collector,safety_limits=LIMITS,max_sequence_duration_s=1000,stop_event=threading.Event())
+        supervisor._expected_setpoints=i.read_status().setpoints
+        supervisor._require_safe_renewal(i.read_measurement(),supervisor._expected_setpoints)
+        return {'acquisition_latest_age_s':100,'fresh_control_measurement_accepted_as_healthy_acquisition':True}
+    finally:i.emergency_stop();i.set_watchdog(False);i.close()
+
+def empty_provider():
+    checked=validate_interlocks([StaticInterlockProvider(),CallbackInterlockProvider(lambda:[])],1)
+    return {'empty_external_provider_masked_by_static_provider':True,'signals_returned':len(checked)}
+
+def bundle_load_race():
+    import nhr9300.workflow_registry as registry
+    d=OUT/'bundle-race';d.mkdir(exist_ok=True);p=helpers['_profile'](d/'workflow.json')
+    frozen=p.read_bytes();original=registry.load_workflow_profile
+    def changed(path):
+        root=json.loads(frozen);root['workflow_limits']['max_power_w']=499
+        p.write_text(json.dumps(root));return original(path)
+    try:
+        with patch.object(registry,'load_workflow_profile',changed):b=registry.WorkflowBundle.load(p,hardware=False)
+        p.write_bytes(frozen);b.verify_unchanged()
+        value={'frozen_max_power_w':json.loads(b.files['workflow.json'])['workflow_limits']['max_power_w'],
+            'validated_configuration_max_power_w':b.configuration.workflow_limits.max_power_w,'restored_file_drift_check_passed':True}
+        assert value['frozen_max_power_w']!=value['validated_configuration_max_power_w']
+        return value
+    finally:p.write_bytes(frozen)
+
+def cached_csv_state():
+    from nhr9300.acquisition import AcquisitionCollector, AcquisitionSample
+    i,b=facade(); collector=AcquisitionCollector(i)
+    try:
+        i.configure_setpoints(active_setpoints())
+        first=collector._row(AcquisitionSample(i.read_measurement()))
+        i.configure_setpoints(replace(active_setpoints(),state=OperatingState.DISCHARGE,current=3))
+        measured=i.read_measurement(); second=collector._row(AcquisitionSample(measured))
+        actual=i.read_status()
+        value={'initial_csv_state':first['state'],'actual_state':actual.state.name.lower(),
+               'subsequent_csv_state':second['state'],'actual_current_setpoint':actual.setpoints.current,
+               'subsequent_csv_current_setpoint':second['setpoint_current_a']}
+        assert value['actual_state']!='charge' and value['subsequent_csv_state']=='charge'
+        return value
+    finally:i.emergency_stop();i.close()
+
+def csv_memory_growth():
+    import tracemalloc
+    from nhr9300.acquisition import AcquisitionCollector
+    i,b=facade();d=OUT/'csv-memory';d.mkdir(exist_ok=True)
+    collector=AcquisitionCollector(i,csv_path=d/'global.csv')
+    path=collector.csv_path
+    try:
+        with path.open('w',newline='',encoding='utf-8') as handle:
+            writer=csv.DictWriter(handle,fieldnames=collector.CSV_FIELDS);writer.writeheader()
+            for n in range(10000):
+                row={k:str(n/5+0.123456) for k in collector.CSV_FIELDS}
+                row.update(timestamp_utc='2026-10-05T12:00:00+00:00',state='charge',routine_id='audit',step='CC')
+                writer.writerow(row)
+        tracemalloc.start();fields,rows=collector.csv_snapshot();current,peak=tracemalloc.get_traced_memory();tracemalloc.stop()
+        return {'rows':len(rows),'file_bytes':path.stat().st_size,'snapshot_live_bytes':current,'snapshot_peak_bytes':peak,
+                'note':'Measured small fixture; no out-of-memory or hardware failure induced'}
+    finally:i.close()
+
+def http_shutdown_reopen():
+    from urllib.request import Request,urlopen
+    d=OUT/'http-shutdown-race';d.mkdir(exist_ok=True)
+    p=helpers['_profile'](d/'workflow.json',duration_s=3);cfg=helpers['_config'](d,p)
+    server,m=build_server(cfg,port=0,announce=False);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+    client=NHRServiceClient('http://%s:%s'%server.server_address);closed=threading.Event();release=threading.Event();responses=[];errors=[]
+    original=m.close
+    def delayed_return():original();closed.set();release.wait(3)
+    def request_shutdown():
+        try:
+            request=Request(client.base_url+'/service/shutdown',data=json.dumps({'operator_acknowledgement':'CONTROLLED_SERVICE_SHUTDOWN'}).encode(),headers={'Content-Type':'application/json'},method='POST')
+            with urlopen(request,timeout=5) as response:responses.append(json.loads(response.read()))
+        except Exception as exc:errors.append(repr(exc))
+    try:
+        with patch.object(m,'close',delayed_return):
+            shutdown_thread=threading.Thread(target=request_shutdown,daemon=True);shutdown_thread.start()
+            assert closed.wait(2)
+            started=client.start_workflow('sim-remote',request_id=str(uuid.uuid4()),workflow_id='approved-rest-v1',bundle_digest=cfg['workflow_registry'][0]['expected_bundle_digest'])
+            deadline=time.monotonic()+1
+            while not m.get('sim-remote').instrument.connected and time.monotonic()<deadline:time.sleep(.01)
+            release.set();shutdown_thread.join(2)
+        assert responses and not errors
+        result={'run_accepted_after_manager_close':started['state']=='accepted','shutdown_reported_safe_close_verified':responses[0]['safe_close_verified'],
+                'instrument_connected_after_shutdown_response':m.get('sim-remote').instrument.connected}
+        assert result['instrument_connected_after_shutdown_response']
+        return result
+    finally:release.set();server.shutdown();thread.join(2);original();server.server_close()
+
+for name,fn in [
+    ('A01_start_persistence_reservation',start_persist_failure),
+    ('A02_stop_persistence_fallback',stop_persist_failure),
+    ('A03_fallback_persistence_suppresses_emergency',fallback_persist_failure),
+    ('A04_nonfinite_workflow',profile_nonfinite),
+    ('A05_approval_string_false',profile_approval_strings),
+    ('A06_external_numeric_overflow',source_overflow),
+    ('A07_first_csv_nan',first_csv_nonfinite),
+    ('A08_stalled_worker',stalled_worker),
+    ('A09_active_readback_tracking',active_readback_failure),
+    ('A10_failed_emergency_tracking',failed_emergency_tracking),
+    ('A11_invalid_stop_timeout',stop_boolean_and_nan),
+    ('A12_generic_interlock_nan',generic_interlock_nan),
+    ('A13_facade_nan_setpoint',finite_facade),
+    ('A14_ipv6_bind',ipv6_claim),
+    ('A15_foreign_origin_control',origin_request),
+    ('A16_incomplete_http_shutdown',slow_http_shutdown),
+    ('A17_silent_sse_close',observer_unresponsive_peer),
+    ('A18_closed_controller_start',closed_controller_accepts_run),
+    ('A19_sop_nan_readback',sop_nonfinite_readback),
+    ('A20_sop_transition_fallback',sop_transition_deadline),
+    ('A21_transient_snapshot_race',transient_snapshot_latch),
+    ('A22_stale_acquisition_renewal',stale_acquisition_renewal_gate),
+    ('A23_empty_provider_masked',empty_provider),
+    ('A24_bundle_parsing_race',bundle_load_race),
+    ('A25_cached_csv_state',cached_csv_state),
+    ('A26_csv_memory_growth',csv_memory_growth),
+    ('A27_http_shutdown_reopen',http_shutdown_reopen),
+]:
+    if len(sys.argv)<3 or name.split('_')[0] in sys.argv[2].split(','):run(name,fn)
+payload={'baseline':'bac14f76d305bd91a9e0d693b6a246bd5120ea1a','python_bits':32,'results':results}
+(OUT/('probe-results.json' if len(sys.argv)<3 else 'probe-results-extra.json')).write_text(json.dumps(payload,indent=2),encoding='utf-8')
+for result in results:print(json.dumps(result))

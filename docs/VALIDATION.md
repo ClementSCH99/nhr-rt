@@ -5,7 +5,14 @@ historical evidence. A result applies only to the exact software revision,
 instrument, DUT, profile and conditions named by its evidence. `PASS` in one
 row never authorizes another physical run.
 
-## Current status — 2026-10-02
+## Current status — 2026-10-05
+
+The [v0.3.0 readiness comparison](V0_3_0_READINESS_REVIEW.md) maps M1–M6 to
+the implementation and tests, records additional checked physical evidence,
+and separates residual M7 scope from the upcoming code audit. The complete
+32-bit suite was rerun on October 5: **238 passed, 2 hardware-gated skips**.
+The operator accepts the implemented features for the current bench need;
+M6.5 is explicitly excluded from Phase 2 because it requires hardware changes.
 
 | Capability | Software / simulator | Physical evidence | Status / next gap |
 |---|---|---|---|
@@ -13,11 +20,11 @@ row never authorizes another physical run.
 | Service authority and registered remote workflows | Milestones 1-4 plus operator runner covered in separate 32/64-bit processes | Phase 2 Tiers P/N/E on NHR 79503 | Accepted within exact archived configurations |
 | Read-only runtime, SSE and monitor | Snapshot, queue-gap, reconnect, UI/error/stale-state and no-write coverage | Observed during Phase 2 campaign | Accepted as read-only; not a safety heartbeat |
 | Finalized per-run recording | Normal, stop, failure, write failure, detached observer and repeated-run coverage | Run `434550a0` has a finalized manifest and verified report/CSV hashes | Software accepted; exact physical evidence recorded below |
-| External fail-closed interlocks | Snapshot validation, freshness, latching, controlled stop and fallback covered | Real BMS snapshots and safe interlock evaluation observed; unsafe/stale fault response remains unqualified | Software accepted; full physical fault-response qualification open |
+| External fail-closed interlocks | Snapshot validation, freshness, latching, controlled stop and fallback covered | Run `99662861` records a latched BMS voltage trip and safe final state; exact source-loss/fallback physical qualification remains open | Software accepted; physical voltage-trip evidence checked; other fault scenarios remain bounded by their evidence |
 | Multiple normal stage terminations | Ordered NHR/BMS conditions, critical-interlock precedence, measured rest and finalized service evidence covered in simulation | Run `434550a0` ended its active stage on `MinCellVolt` | Software accepted; exact threshold and DUT scope below |
 | CAN-PY public integration | 64-bit publisher, retry/idempotence, capability discovery and lifecycle contract covered | Real decoded BMS values reached NHR-RT; no combined CAN/NHR physical evidence reviewed here | Boundary exercised; end-to-end integration open |
-| Dynamic SoP envelope | On `main` at `a3a0aa1`; 238 tests passed, 2 hardware-gated skips | Runs `18700921` and `50890ea5` record real charge/discharge SoP reductions but ended on earlier faults; run `434550a0` reached a safe final state without SoP reduction | Supervised behavior observed; timing and complete physical qualification open |
-| v0.3.0 integrated release | Partial inputs above | Not qualified as a complete release | Planned Milestone 7 |
+| Dynamic SoP envelope | On `main` at `a3a0aa1`; 238 tests passed, 2 hardware-gated skips | Earlier reductions plus run `17edf1e4`: zero SoP, completed final rest and safe state after reconnect | Supervised behavior observed; general timing and remaining physical scenarios unqualified |
+| v0.3.0 integrated release | Current regression green; deep audit pending | Substantial acceptance inputs across campaigns and bench runs | M7 consolidation, audit and release preparation; publication gate open |
 
 The two routinely skipped tests are hardware-gated. A software suite reported
 as green means they stayed skipped unless a specific physical record states
@@ -73,6 +80,37 @@ These observations and the operator's assessment show M6 operating in the
 supervised setup named above. They do not independently establish a 1 Hz physical
 response bound, rapid-fall tracking, the repaired low-SoP final-rest path on
 hardware, or completion of the M7 integrated release protocol.
+
+### Additional evidence checked — 2026-10-05
+
+Review of retained local reports found physical evidence missing from the
+October 2 index. The detailed profiles/digests, manifest hashes, scope and
+remaining M7 dispositions are in the
+[readiness comparison](V0_3_0_READINESS_REVIEW.md#new-physical-evidence-missing-from-the-living-index).
+
+- `99662861-3026-470b-8c6f-383d81a98e78` (September 18): a BMS
+  `MinCellVolt = 2.7490234375 V` trip latched the external interlock, requested
+  controlled stop and ended `stopped` with output/watchdog off and zeroed
+  disabled channels after reconnect. All five manifest file sizes/hashes match.
+- `04a9a315-1217-488b-8b85-29fcd428b5ea` (October 1): normal BMS stage
+  termination followed by a completed 1,800 s rest and verified safe state;
+  `passed`. All six manifest entries match.
+- `7e0848f0-05eb-4b71-9d7b-4c55fe3fc91f` (September 28): two Orca CSV stages
+  reached `profile_end`, a third ended on a normal condition, and the final
+  rest completed; `passed`, verified safe state. All 11 entries match
+  (nine unique files).
+- `17edf1e4-4363-469c-a497-484c733b4745` (October 5): an Orca SoP workflow
+  completed two CSV stages, stopped the third on fresh zero discharge SoP,
+  completed its 1,800 s final rest and verified the final safe state after
+  reconnect. Outcome remained `stopped`; no emergency fallback was used.
+  All 11 manifest entries match (nine unique files).
+
+The last run establishes the zero-SoP final-rest path on this setup. It does
+not establish positive-low-cycle/stale-SoP physical behavior, positive-ceiling
+reduction or a general electrical response-time bound. The September voltage
+trip does not qualify a temperature sensor chain or external publisher-loss
+fallback. These files remain local; portable release retention and exact
+software-revision provenance still require closeout.
 
 The current implementation has passed software, simulator and supervised NHR
 tests for read-only acquisition, safety primitives, watchdog loss, CC, CCCV,

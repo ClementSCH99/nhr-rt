@@ -1,0 +1,264 @@
+{
+  "baseline": "bac14f76d305bd91a9e0d693b6a246bd5120ea1a",
+  "python_bits": 32,
+  "results": [
+    {
+      "probe": "A01_start_persistence_reservation",
+      "status": "observed",
+      "result": {
+        "active": true,
+        "retry_state": "accepted",
+        "retry_created": false,
+        "execution_thread_exists": false
+      }
+    },
+    {
+      "probe": "A02_stop_persistence_fallback",
+      "status": "observed",
+      "result": {
+        "cooperative_event": true,
+        "retry_first_request": false,
+        "fallback_monitor_exists": false
+      }
+    },
+    {
+      "probe": "A03_fallback_persistence_suppresses_emergency",
+      "status": "observed",
+      "result": {
+        "deadline_missed": true,
+        "emergency_calls": 0
+      }
+    },
+    {
+      "probe": "A04_nonfinite_workflow",
+      "status": "observed",
+      "result": {
+        "nan_active_current_accepted": true,
+        "nan_workflow_max_allows_current_a": 9
+      }
+    },
+    {
+      "probe": "A05_approval_string_false",
+      "status": "observed",
+      "result": {
+        "hardware_profile_accepted": true,
+        "safety_approved": "false",
+        "workflow_approved": "false",
+        "watchdog_parsed": true
+      }
+    },
+    {
+      "probe": "A06_external_numeric_overflow",
+      "status": "observed",
+      "result": {
+        "exception": "OverflowError",
+        "retained_sequence": 1,
+        "retained_value": 90.0,
+        "source_rejection": null
+      }
+    },
+    {
+      "probe": "A07_first_csv_nan",
+      "status": "observed",
+      "result": {
+        "first_nan_value_accepted": true
+      }
+    },
+    {
+      "probe": "A08_stalled_worker",
+      "status": "observed",
+      "result": {
+        "emergency_completed_after_250ms": false,
+        "emergency_thread_waiting": true
+      }
+    },
+    {
+      "probe": "A09_active_readback_tracking",
+      "status": "observed",
+      "result": {
+        "backend_enabled": true,
+        "facade_may_be_energized": false
+      }
+    },
+    {
+      "probe": "A10_failed_emergency_tracking",
+      "status": "observed",
+      "result": {
+        "backend_enabled": true,
+        "facade_may_be_energized": false
+      }
+    },
+    {
+      "probe": "A11_invalid_stop_timeout",
+      "status": "observed",
+      "result": [
+        {
+          "input": "nan",
+          "accepted": "NaN"
+        },
+        {
+          "input": "inf",
+          "accepted": "Infinity"
+        },
+        {
+          "input": "True",
+          "accepted": 1.0
+        }
+      ]
+    },
+    {
+      "probe": "A12_generic_interlock_nan",
+      "status": "observed",
+      "result": {
+        "nan_monotonic_interlock_accepted": true
+      }
+    },
+    {
+      "probe": "A13_facade_nan_setpoint",
+      "status": "observed",
+      "result": {
+        "nan_current_written_to_backend": true
+      }
+    },
+    {
+      "probe": "A14_ipv6_bind",
+      "status": "observed",
+      "result": {
+        "advertised_host": "::1",
+        "exception": "gaierror",
+        "message": "[Errno 11001] getaddrinfo failed"
+      }
+    },
+    {
+      "probe": "A15_foreign_origin_control",
+      "status": "observed",
+      "result": {
+        "response": 202,
+        "state": "accepted",
+        "foreign_origin_and_host_accepted": true
+      }
+    },
+    {
+      "probe": "A16_incomplete_http_shutdown",
+      "status": "observed",
+      "result": {
+        "server_close_blocked_after_250ms": false,
+        "incomplete_body_length": 1000,
+        "daemon_request_threads": true,
+        "hypothesis_of_shutdown_join_block_confirmed": false
+      }
+    },
+    {
+      "probe": "A17_silent_sse_close",
+      "status": "observed",
+      "result": {
+        "close_returned_with_live_observer": true
+      }
+    },
+    {
+      "probe": "A18_closed_controller_start",
+      "status": "observed",
+      "result": {
+        "created_after_manager_close": true,
+        "terminal_state": "passed",
+        "instrument_reconnected": true
+      }
+    },
+    {
+      "probe": "A19_sop_nan_readback",
+      "status": "observed",
+      "result": {
+        "nan_power_readback_accepted": true,
+        "applied_w": 200.0
+      }
+    },
+    {
+      "probe": "A20_sop_transition_fallback",
+      "status": "observed",
+      "result": {
+        "configured_stop_timeout_s": 0.05,
+        "disable_stall_observation_s": 0.2,
+        "emergency_calls": 0,
+        "fallback_monitor_exists": false,
+        "backend_enabled_during_stall": true
+      }
+    },
+    {
+      "probe": "A21_transient_snapshot_race",
+      "status": "observed",
+      "result": {
+        "unsafe_snapshot_accepted": true,
+        "subsequent_safe_snapshot_accepted": true,
+        "runtime_latched": false,
+        "latest_value": 90.0
+      }
+    },
+    {
+      "probe": "A22_stale_acquisition_renewal",
+      "status": "observed",
+      "result": {
+        "acquisition_latest_age_s": 100,
+        "fresh_control_measurement_accepted_as_healthy_acquisition": true
+      }
+    },
+    {
+      "probe": "A23_empty_provider_masked",
+      "status": "observed",
+      "result": {
+        "empty_external_provider_masked_by_static_provider": true,
+        "signals_returned": 1
+      }
+    },
+    {
+      "probe": "A24_bundle_parsing_race",
+      "status": "observed",
+      "result": {
+        "frozen_max_power_w": 500,
+        "validated_configuration_max_power_w": 499,
+        "restored_file_drift_check_passed": true
+      }
+    },
+    {
+      "probe": "A25_cached_csv_state",
+      "status": "observed",
+      "result": {
+        "initial_csv_state": "charge",
+        "actual_state": "discharge",
+        "subsequent_csv_state": "charge",
+        "actual_current_setpoint": 3,
+        "subsequent_csv_current_setpoint": 2
+      }
+    },
+    {
+      "probe": "A26_csv_memory_growth",
+      "status": "observed",
+      "result": {
+        "rows": 10000,
+        "file_bytes": 2408367,
+        "snapshot_live_bytes": 8841481,
+        "snapshot_peak_bytes": 8875302,
+        "note": "Measured small fixture; no out-of-memory or hardware failure induced"
+      }
+    },
+    {
+      "probe": "A27_http_shutdown_reopen",
+      "status": "observed",
+      "result": {
+        "run_accepted_after_manager_close": true,
+        "shutdown_reported_safe_close_verified": true,
+        "instrument_connected_after_shutdown_response": true
+      }
+    }
+  ],
+  "audit_date": "2026-10-05",
+  "source_changes": false,
+  "hardware_connected": false,
+  "baseline_tests": {
+    "passed": 238,
+    "skipped": 2,
+    "duration_s": 144.04,
+    "interpreter": ".venv32"
+  },
+  "probe_recipe_sha256": "164e6c5529a72f42b65db01f0b4d2b2624f805d330a7ec36f927d2ae3b45b3eb",
+  "interpretation": "observed means an audit expectation was reproduced, not product acceptance; A16 rejects a hypothesis, A26 measures resource growth"
+}
