@@ -249,3 +249,67 @@ def test_overflow_rejection_is_latched_before_healthy_replacement():
         send(1, 10**400)
     send(2, 90)
     assert source.signals()[0].reason.startswith('source_rejected')
+
+
+def test_bundle_validation_uses_captured_profile_bytes(tmp_path, monkeypatch):
+    import json
+    import nhr9300.workflow_registry as registry
+    path = _profile(tmp_path / 'workflow.json')
+    original_bytes = path.read_bytes()
+    original_loader = registry.load_workflow_profile
+    def edit_during_parse(source, **kwargs):
+        changed = json.loads(original_bytes)
+        changed['workflow_limits']['max_power_w'] = 499
+        path.write_text(json.dumps(changed))
+        return original_loader(source, **kwargs)
+    monkeypatch.setattr(registry, 'load_workflow_profile', edit_during_parse)
+    bundle = registry.WorkflowBundle.load(path, hardware=False)
+    assert bundle.configuration.workflow_limits.max_power_w == 500
+    assert bundle.files['workflow.json'] == original_bytes
+    path.write_bytes(original_bytes)
+    bundle.verify_unchanged()
+
+
+def test_csv_loader_accepts_frozen_content_without_live_file(tmp_path):
+    from nhr9300.sequences import load_profile_csv
+    points = load_profile_csv(tmp_path / 'missing.csv', 'current', content=b'time_s,current_a\n0,2\n1,0\n')
+    assert points[0].value == 2
+
+
+@pytest.mark.parametrize('headers', [
+    {'Origin': 'https://audit.invalid', 'Content-Type': 'application/json'},
+    {'Host': 'audit.invalid', 'Content-Type': 'application/json'},
+    {'Content-Type': 'text/plain'},
+])
+def test_control_http_rejects_foreign_origin_host_and_simple_media_type(tmp_path, headers):
+    import json
+    from urllib.request import Request, urlopen
+    from urllib.error import HTTPError
+    config = _config(tmp_path, _profile(tmp_path / 'workflow.json'))
+    server, manager = build_server(config, port=0, announce=False)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        payload = dict(request_id=str(uuid.uuid4()), workflow_id='approved-rest-v1',
+            bundle_digest=config['workflow_registry'][0]['expected_bundle_digest'])
+        request = Request('http://%s:%s/api/v1/instruments/sim-remote/workflow-runs' % server.server_address,
+            data=json.dumps(payload).encode(), headers=headers, method='POST')
+        with pytest.raises(HTTPError) as error:
+            urlopen(request, timeout=2)
+        assert error.value.code in (400, 403)
+        error.value.close()
+        assert not manager.get('sim-remote').workflow_controller.active
+    finally:
+        server.shutdown()
+        thread.join(2)
+        manager.close()
+        server.server_close()
+
+
+def test_ipv6_listener_is_explicitly_unsupported():
+    from nhr9300.errors import NHRValidationError
+    from nhr9300.monitor import build_monitor
+    with pytest.raises(NHRValidationError, match='IPv4'):
+        build_server({}, host='::1', announce=False)
+    with pytest.raises(ValueError, match='IPv4'):
+        build_monitor(lambda: {}, 'sim', host='::1')

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import io
 import math
 import re
 import threading
@@ -40,10 +41,12 @@ class ProfilePoint:
     value: float
 
 
-def load_profile_csv(path: str | Path, kind: ProfileKind) -> tuple[ProfilePoint, ...]:
+def load_profile_csv(path: str | Path, kind: ProfileKind, *, content: bytes | None = None) -> tuple[ProfilePoint, ...]:
     """Load a signed current or power profile whose last row marks the end time."""
     value_field = "current_a" if kind == "current" else "power_w"
-    with Path(path).open(newline="", encoding="utf-8-sig") as handle:
+    handle_source = (Path(path).open(newline="", encoding="utf-8-sig") if content is None
+                     else io.StringIO(content.decode("utf-8-sig"), newline=""))
+    with handle_source as handle:
         reader = csv.DictReader(handle)
         if reader.fieldnames is None or set(reader.fieldnames) != {"time_s", value_field}:
             raise NHRValidationError(

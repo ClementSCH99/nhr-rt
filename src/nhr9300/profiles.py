@@ -246,9 +246,10 @@ def _required_bool(value: Any, name: str) -> bool:
     return value
 
 
-def load_workflow_profile(path: str | Path) -> WorkflowConfiguration:
+def load_workflow_profile(path: str | Path, *, profile_bytes: bytes | None = None) -> WorkflowConfiguration:
     source = Path(path).resolve()
-    root = _mapping(json.loads(source.read_text(encoding="utf-8"), parse_constant=reject_json_constant), "workflow profile")
+    content = source.read_bytes() if profile_bytes is None else profile_bytes
+    root = _mapping(json.loads(content.decode("utf-8"), parse_constant=reject_json_constant), "workflow profile")
     allowed_root = {
         "test_description", "bench_description", "stop_procedure",
         "expected_resource", "expected_serial_number", "simulation_initial_voltage_v",
@@ -404,7 +405,8 @@ def load_workflow_profile(path: str | Path) -> WorkflowConfiguration:
         raise NHRValidationError(f"Invalid workflow profile: {exc}") from exc
 
 
-def validate_workflow_profile(configuration: WorkflowConfiguration, *, hardware: bool) -> None:
+def validate_workflow_profile(configuration: WorkflowConfiguration, *, hardware: bool,
+                              csv_contents: Mapping[Path, bytes] | None = None) -> None:
     limits = configuration.safety_limits
     validate_safety_values(limits)
     _required_bool(configuration.watchdog_enabled, "watchdog_enabled")
@@ -667,11 +669,12 @@ def validate_workflow_profile(configuration: WorkflowConfiguration, *, hardware:
                     f"Dynamic stage {stage.name!r} cannot exceed 295 s without "
                     "arm lease renewal"
                 )
-            if stage.csv_path is None or not stage.csv_path.is_file():
+            if stage.csv_path is None or (csv_contents is None and not stage.csv_path.is_file()):
                 raise NHRValidationError(f"Stage {stage.name!r} CSV file does not exist")
             if stage.profile_kind not in {"current", "power"}:
                 raise NHRValidationError("csv_profile profile_kind must be current or power")
-            points = load_profile_csv(stage.csv_path, stage.profile_kind)
+            points = load_profile_csv(stage.csv_path, stage.profile_kind,
+                                      content=None if csv_contents is None else csv_contents[stage.csv_path])
             if points[-1].time_s > stage.duration_s:
                 raise NHRValidationError("CSV final time cannot exceed stage duration_s")
             peak = max(abs(point.value) for point in points)

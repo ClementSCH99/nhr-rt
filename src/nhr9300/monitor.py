@@ -179,8 +179,8 @@ def build_monitor(
     trend_points: int = 600,
 ) -> ThreadingHTTPServer:
     """Build a monitor that exposes no NHR control route."""
-    if host not in LOCAL_HOSTS:
-        raise ValueError("The monitor may bind to localhost only")
+    if host not in {"127.0.0.1", "localhost"}:
+        raise ValueError("The monitor may bind to localhost only (IPv4: 127.0.0.1 or localhost)")
     if not instrument_id.strip():
         raise ValueError("instrument_id must not be empty")
     if refresh_interval_s <= 0:

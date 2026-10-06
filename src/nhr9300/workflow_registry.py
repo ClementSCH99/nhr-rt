@@ -92,8 +92,10 @@ class WorkflowBundle:
                 ) from exc
             files[logical] = target.read_bytes()
             sources[logical] = target
-        configuration = load_workflow_profile(source)
-        validate_workflow_profile(configuration, hardware=hardware)
+        configuration = load_workflow_profile(source, profile_bytes=profile_bytes)
+        validate_workflow_profile(configuration, hardware=hardware,
+                                  csv_contents={sources[name]: content for name, content in files.items()
+                                                if name != "workflow.json"})
         return cls(
             source,
             configuration,

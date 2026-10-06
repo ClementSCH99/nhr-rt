@@ -774,7 +774,26 @@ class NHRRequestHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         return
 
+    def _require_local_request(self) -> None:
+        port = self.server.server_address[1]
+        authority = urlparse("http://" + self.headers.get("Host", ""))
+        if (authority.hostname not in {"127.0.0.1", "localhost"}
+                or authority.port != port or authority.username is not None
+                or authority.password is not None or authority.path
+                or authority.query or authority.fragment):
+            raise NHRPolicyError("Host must identify this loopback service")
+        origin = self.headers.get("Origin")
+        if origin is not None:
+            parsed = urlparse(origin)
+            if (parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost"}
+                    or parsed.port != port or parsed.username is not None
+                    or parsed.password is not None or parsed.path
+                    or parsed.query or parsed.fragment):
+                raise NHRPolicyError("Foreign browser Origin is not allowed")
+
     def _json_body(self) -> dict[str, Any]:
+        if self.headers.get_content_type() != "application/json":
+            raise NHRValidationError("Control requests require Content-Type: application/json")
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError as exc:
@@ -882,6 +901,7 @@ class NHRRequestHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         try:
+            self._require_local_request()
             instrument_id, action, run_id = self._route()
             if action == "inventory":
                 self._send(HTTPStatus.OK, self.manager.inventory())
@@ -946,6 +966,7 @@ class NHRRequestHandler(BaseHTTPRequestHandler):
 
     def do_PUT(self) -> None:
         try:
+            self._require_local_request()
             instrument_id, action, source_id = self._route()
             if instrument_id is None or action != "external-snapshot" or source_id is None:
                 self._send(HTTPStatus.NOT_FOUND, {"error": "Not found"})
@@ -1082,6 +1103,7 @@ class NHRRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         try:
+            self._require_local_request()
             instrument_id, action, run_id = self._route()
             if action == "service-shutdown":
                 classify_endpoint("POST", action)
@@ -1281,8 +1303,8 @@ def build_server(
     config_path: Path | None = None,
     announce: bool = True,
 ) -> tuple[ThreadingHTTPServer, InstrumentManager]:
-    if host not in ("127.0.0.1", "localhost", "::1"):
-        raise NHRValidationError("The v1 service may bind to localhost only")
+    if host not in ("127.0.0.1", "localhost"):
+        raise NHRValidationError("The v1 service supports IPv4 loopback only: 127.0.0.1 or localhost")
     manager = InstrumentManager(config, config_path=config_path)
     handler = type("ConfiguredNHRHandler", (NHRRequestHandler,), {"manager": manager})
     server = LocalThreadingHTTPServer((host, port), handler)
