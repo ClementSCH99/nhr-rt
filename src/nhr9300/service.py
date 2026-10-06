@@ -174,6 +174,7 @@ class ManagedInstrument:
     event_broker: RuntimeEventBroker | None = None
     event_publisher: RuntimeEventPublisher | None = None
     shutdown_timeout_s: float = 3.0
+    _closing: bool = field(default=False, init=False, repr=False)
     _lifecycle_lock: threading.RLock = field(
         default_factory=threading.RLock, repr=False
     )
@@ -181,6 +182,7 @@ class ManagedInstrument:
     def ensure_running(self) -> Any:
         """Initialize the service-owned connection and acquisition once."""
         with self._lifecycle_lock:
+            self.require_open()
             self.instrument.connect()
             self.collector.start()
             return self.instrument.read_status()
@@ -193,7 +195,17 @@ class ManagedInstrument:
                 "service_connected": self.instrument.connected,
             }
 
+    def require_open(self) -> None:
+        if self._closing:
+            raise NHRStateError("Service is shutting down")
+
+    def close_admission(self) -> None:
+        self._closing = True
+        if self.workflow_controller is not None:
+            self.workflow_controller.close_admission()
+
     def require_allowed(self, action: str) -> None:
+        self.require_open()
         classification = classify_endpoint("POST", action)
         if classification != EndpointClass.PRIMITIVE_COMPATIBILITY_CONTROL:
             return
@@ -218,6 +230,7 @@ class ManagedInstrument:
 
     def close(self) -> None:
         """Converge the service-owned runtime on a verified non-active state."""
+        self.close_admission()
         failures: list[str] = []
         if self.event_publisher is not None:
             try:
@@ -661,6 +674,7 @@ class InstrumentManager:
         self, instrument_id: str, source_id: str, body: Mapping[str, Any]
     ) -> dict[str, Any]:
         managed = self.get(instrument_id)
+        managed.require_open()
         snapshot = managed.external_interlocks.submit(source_id, body)
         if managed.event_broker is not None:
             managed.event_broker.publish(
@@ -734,6 +748,8 @@ class InstrumentManager:
         }
 
     def close(self) -> None:
+        for managed in self.instruments.values():
+            managed.close_admission()
         failures = []
         for managed in self.instruments.values():
             try:
@@ -1112,6 +1128,7 @@ class NHRRequestHandler(BaseHTTPRequestHandler):
                 return
             body = self._json_body()
             if action in APPROVED_WORKFLOW_ACTIONS:
+                managed.require_open()
                 classify_endpoint("POST", action)
                 assert managed.workflow_controller is not None
                 if action == "workflow-preflight":
@@ -1180,6 +1197,7 @@ class NHRRequestHandler(BaseHTTPRequestHandler):
                     return
             managed.require_allowed(action)
             with managed._lifecycle_lock:
+                managed.require_allowed(action)
                 if action == "connect":
                     payload = managed.ensure_running()
                 elif action == "disconnect":

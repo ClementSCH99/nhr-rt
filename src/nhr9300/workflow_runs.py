@@ -85,6 +85,7 @@ class WorkflowRunController:
         self._stops: dict[str, threading.Event] = {}
         self._arm_supervisors: dict[str, ArmLeaseSupervisor] = {}
         self._sop_controllers: dict[str, SoPController] = {}
+        self._closing = False
         self._recovery_required = False
         self._recover_manifests()
 
@@ -152,7 +153,13 @@ class WorkflowRunController:
                 "Remote approved-workflow control is disabled for this instrument"
             )
 
+    def close_admission(self) -> None:
+        with self._state_lock:
+            self._closing = True
+
     def _require_available(self) -> None:
+        if self._closing:
+            raise NHRStateError("Service is shutting down")
         if (
             self._active_run_id is not None
             or self._preflight_active
@@ -443,7 +450,15 @@ class WorkflowRunController:
             self._active_run_id = run_id
             stop_event = threading.Event()
             self._stops[run_id] = stop_event
-            self._persist(run_id)
+            try:
+                self._persist(run_id)
+            except Exception:
+                self._runs.pop(run_id)
+                self._request_ids.pop(request_id)
+                self._stops.pop(run_id)
+                self._active_run_id = None
+                self.external_interlocks.deactivate()
+                raise
             thread = threading.Thread(
                 target=self._execute,
                 args=(run_id, entry, stop_event),
@@ -588,6 +603,7 @@ class WorkflowRunController:
                         self.instrument, configuration.safety_limits,
                         configuration.workflow_limits.max_power_w,
                         arm_lease_supervisor=supervisor,
+                        stop_timeout_s=self.controlled_stop_timeout_s,
                     )
                 )
                 if sop_controller is not None:
@@ -903,8 +919,7 @@ class WorkflowRunController:
                     "detail": dict(cause or {}),
                 }
             self._stops[run_id].set()
-            self._persist(run_id)
-            if first_request and self.controlled_stop_timeout_s is not None:
+            if run_id not in self._stop_monitors and self.controlled_stop_timeout_s is not None:
                 monitor = threading.Thread(
                     target=self._enforce_stop_timeout,
                     args=(run_id, self.controlled_stop_timeout_s),
@@ -913,6 +928,7 @@ class WorkflowRunController:
                 )
                 self._stop_monitors[run_id] = monitor
                 monitor.start()
+            self._persist(run_id)
             return self._public(run), first_request
 
     def request_stage_end(self, run_id: str, stage_index: int) -> dict[str, Any]:
@@ -1008,7 +1024,11 @@ class WorkflowRunController:
                 # Hashing closed evidence is not a physical stop timeout.
                 return
             run["emergency_fallback_requested"] = True
-            self._persist(run_id)
+            try:
+                self._persist(run_id)
+            except Exception as exc:
+                run["error"] = f"Stop evidence persistence failed: {exc}"
+
         try:
             self.instrument.emergency_stop(
                 "Controlled workflow stop exceeded its approved timeout"
@@ -1121,6 +1141,7 @@ class WorkflowRunController:
                 previous[name] = current
 
     def close(self, fallback_timeout_s: float) -> None:
+        self.close_admission()
         with self._state_lock:
             run_id = self._active_run_id
             preflight_active = self._preflight_active

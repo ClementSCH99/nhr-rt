@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import time
+import threading
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any
@@ -42,6 +43,7 @@ class SoPController:
         self, configuration: SoPConfiguration, source: ExternalInterlockManager,
         instrument: NHR9300, safety_limits: SafetyLimits, workflow_max_power_w: float,
         arm_lease_supervisor: Any = None,
+        stop_timeout_s: float | None = None,
     ) -> None:
         self.configuration = configuration
         self.source = source
@@ -49,6 +51,7 @@ class SoPController:
         self.safety_limits = safety_limits
         self.workflow_max_power_w = workflow_max_power_w
         self.arm_lease_supervisor = arm_lease_supervisor
+        self.stop_timeout_s = stop_timeout_s
         self.events: list[dict[str, Any]] = []
         self.fault: dict[str, Any] | None = None
         self._base: Setpoints | None = None
@@ -96,9 +99,28 @@ class SoPController:
         if self._base is not None:
             # A falling or unusable ceiling must stop energy flow immediately
             # on the control thread, before sequence bookkeeping or final rest.
-            self.instrument.disable()
+            timer = None
+            if self.stop_timeout_s is not None:
+                timer = threading.Timer(self.stop_timeout_s, self._terminal_fallback)
+                timer.daemon = True
+                timer.start()
+            try:
+                self.instrument.disable()
+            except Exception:
+                self._terminal_fallback()
+                raise
+            finally:
+                if timer is not None:
+                    timer.cancel()
             self._record("output_disabled_for_terminal_rest", reason=reason)
         raise SoPTerminalRest(f"SoP terminal rest: {reason}")
+
+    def _terminal_fallback(self) -> None:
+        self._record("emergency_fallback_requested", reason="terminal_disable_failed_or_delayed")
+        try:
+            self.instrument.emergency_stop("SoP terminal-rest disable fallback")
+        except Exception as exc:
+            self._record("emergency_fallback_failed", error=f"{type(exc).__name__}: {exc}")
 
     def require_start_ready(self) -> None:
         """Refuse a run before energy flows when either required direction is bad."""

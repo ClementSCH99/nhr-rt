@@ -362,6 +362,8 @@ class NHR9300:
         if active_state:
             self._require_arm()
             self._require_fresh_measurement()
+        if active_state:
+            self._may_be_energized = True
         self._call(self._backend.configure_setpoints, setpoints)
         status = self.read_status()
         self._may_be_energized = status.enabled and active_state
@@ -421,6 +423,7 @@ class NHR9300:
         self._require_connected()
         self._require_arm()
         self._require_fresh_measurement()
+        self._may_be_energized = True
         self._call(self._backend.set_enabled, True)
         status = self.read_status()
         self._may_be_energized = status.state in (
@@ -464,7 +467,8 @@ class NHR9300:
     def emergency_stop(self, reason: str = "emergency stop requested") -> None:
         self._last_error = reason
         self._armed_until = None
-        self._may_be_energized = False
+        # Stop writes can fail after partial effects: retain uncertainty.
+        self._may_be_energized = True
         failures: list[Exception] = []
         for operation, argument in (
             (self._backend.set_state, OperatingState.STANDBY),
@@ -474,6 +478,8 @@ class NHR9300:
                 self._call(operation, argument)
             except Exception as exc:
                 failures.append(exc)
+        if not failures:
+            self._may_be_energized = False
         if self._last_status is not None and not failures:
             self._last_status = replace(
                 self._last_status,
