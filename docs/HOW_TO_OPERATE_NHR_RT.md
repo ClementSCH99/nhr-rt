@@ -1593,3 +1593,27 @@ Use [Architecture and design](ARCHITECTURE.md) for ownership and rationale,
 [Validation status and plan](VALIDATION.md) for evidence boundaries and future
 work, and the colocated `README.md` files under `examples/` for example-specific
 instructions.
+
+
+## 29. Audit corrections on dev — October 6, 2026
+
+These corrections are isolated on `dev` pending stable-checkout/release review.
+Use the current `NHRServiceClient`: it supplies the required JSON Content-Type
+and loopback Host automatically. Foreign browser Origins and Hosts are refused.
+Service and monitor listeners support `127.0.0.1` / `localhost` (IPv4); `::1`
+is explicitly rejected. Profile approvals, watchdog/supervision fields and
+channel flags must be actual Booleans; physical values must be finite numbers.
+
+Once controlled shutdown begins, new control operations are rejected. Wait for
+the shutdown result; a closed manager cannot reopen itself for a new workflow.
+
+The optional instrument setting `backend_call_timeout_s` defaults to 10 seconds.
+Choose it against supported driver latency; it is separate from the reviewed
+controlled-stop fallback threshold. After a backend timeout the service reports
+worker fencing and unknown output state. Do not retry active commands or try an
+automatic reconnect. Apply the independent bench stop/watchdog procedure and
+verify the bench before restarting the service. The software timeout is not
+proof that electrical output has stopped. No physical driver-loss campaign was
+executed during these corrections.
+
+For resolution/test evidence, see [Audit corrections](V0_3_0_AUDIT_CORRECTIONS.md).

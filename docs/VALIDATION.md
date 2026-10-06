@@ -445,3 +445,18 @@ publish.
 - Preserve failed evidence when it explains a corrected limit, timeout or
   procedure. Remove transient duplicates only after the retained record is
   independently sufficient.
+
+
+## Audit corrections on dev — 2026-10-06
+
+See [the correction ledger](V0_3_0_AUDIT_CORRECTIONS.md) for F01–F18, commit
+batches and regression results. The stable `main` checkout and approved local
+bench profiles were not changed. M6.5 remains outside Expansion Phase 2.
+
+New tests cover injected evidence failures, uncertain energized state, SoP
+disable deadlines, shutdown admission, source latching, numeric/Boolean gates,
+immutable bytes, local HTTP admission, acquisition progress, CSV transitions,
+observer cancellation, streamed memory use and a fenced backend worker.
+They are software evidence; hardware tests remain disabled. Driver/watchdog
+loss qualification and final review of affected physical response scenarios
+remain explicit release evidence items. No publication or main merge occurred.

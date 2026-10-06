@@ -5,6 +5,10 @@
 **Disposition:** corrections required before release; no production or test source changed during this audit.  
 **Phase contract:** M1–M6 implemented; M6.5 excluded by the operator because it requires hardware changes. This audit supports M7 closeout and does not reopen M6.5.
 
+**Historical baseline:** correction dispositions on `dev` are tracked in
+[V0_3_0_AUDIT_CORRECTIONS.md](V0_3_0_AUDIT_CORRECTIONS.md); the reproductions below
+remain the original pre-correction evidence.
+
 ## Assessment
 
 The nominal architecture and implemented features are coherent, but several exceptional paths weaken the intended safety contract. The most consequential defects concern stop orchestration, uncertain energized state, concurrent external snapshots and shutdown admission. They are reproducible on simulators with controlled failure injection even though the existing regression suite passes.

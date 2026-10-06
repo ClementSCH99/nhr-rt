@@ -227,3 +227,51 @@ the original CAN and NHR files.
   routes as a convenience.
 - Revisit this document and the [validation plan](VALIDATION.md) before changing
   an authority boundary or adding a new physical capability.
+
+
+## Audit correction contracts — 2026-10-06 (dev)
+
+- CLI and registered service workflows share `execute_workflow_on_runtime`.
+  The CLI owns construction/permanent closure; renewal, decoded external sources
+  and SoP remain service-only. Standalone reports now use the common lifecycle
+  schema, including profile `resource`, outcome, warnings and final-safe-state
+  fields; actual connected identity remains in `identity`. Standalone run IDs
+  include microseconds to avoid same-second output collisions.
+- Stop supervision is scheduled before evidence persistence. Evidence failure
+  remains observable but cannot prevent stop scheduling. Uncertain energized
+  state remains conservative until stop writes succeed. A SoP terminal-rest
+  disable has an independent timer using the configured controlled-stop policy.
+- Shutdown closes admission for all instruments before closing any runtime.
+  An already-admitted run is cancelled/drained; closed controllers cannot start
+  new runs. The manager is terminal after close; retrying close is permitted.
+- External snapshot acceptance and runtime fault latching are atomic. Required
+  provider completeness, numeric finiteness and Boolean intent are checked at
+  safety boundaries. Registry configuration is parsed from the captured bytes.
+- Command generation invalidates acquisition's status cache. Arm renewal requires
+  progress of complete acquisition iterations as well as fresh control samples.
+  Timing statistics are online; sequence/stage CSV extraction streams an immutable
+  flushed prefix without retaining rows or holding the sink lock during extraction.
+- Runtime SSE reads time out after one silent second (server keepalives are 0.25 s).
+  Observer close reports an error if its requested join deadline cannot be met.
+- Control requests require JSON media type, a Host for this IPv4 loopback listener,
+  and either no Origin (normal Python clients) or a trusted local Origin for this
+  service port. This is browser-boundary hardening, not remote authentication.
+- `backend_call_timeout_s` is a per-instrument positive finite setting, default
+  **10 s**, also available on the facade. A timeout fences further non-stop calls
+  and pending active commands; only disable/standby/close can drain on the owning
+  worker. There is no automatic reconnect/reset after this fault.
+
+**Driver-loss boundary:** a Python timeout cannot interrupt a COM call already
+executing. Stop commands still use the COM owner thread. The controlled-stop
+timeout triggers fallback; it does not guarantee physical output-off completion
+when the driver is hung. Each backend wait and close wait is bounded separately.
+Output remains unverified after such a failure; independent hardware watchdog/
+bench-stop procedure and supervised recovery are required. Software tests do not
+qualify that physical guarantee, and watchdog disable is fenced with other
+non-stop writes after a timeout.
+
+The common numeric validators, streaming file descriptor and shared lifecycle
+remove the principal demonstrated drift. Wait versus dynamic-profile sampling
+and counter aggregation retain their distinct timing/reset contracts; they are
+not replaced by a generic framework. No public or hardware-only function was
+deleted from reference counts alone.
