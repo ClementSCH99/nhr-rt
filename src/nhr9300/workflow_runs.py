@@ -555,15 +555,15 @@ class WorkflowRunController:
     ) -> None:
         with self._state_lock:
             requested = self._runs[run_id]["stop_requested"]
-        self._update(
-            run_id,
-            state="stop_requested" if requested else "preflighting",
-            started_at_utc=_utc_now(),
-        )
         callback = lambda sample: self._accumulate(run_id, sample)
-        self.collector.add_callback(callback)
         supervisor: ArmLeaseSupervisor | None = None
         try:
+            self._update(
+                run_id,
+                state="stop_requested" if requested else "preflighting",
+                started_at_utc=_utc_now(),
+            )
+            self.collector.add_callback(callback)
             with self.operation_lock:
                 entry.bundle.verify_unchanged()  # type: ignore[union-attr]
                 target = self._run_dir(run_id)
@@ -684,15 +684,21 @@ class WorkflowRunController:
                 detail = f"{exc}; emergency stop failed: {stop_exc}"
             else:
                 detail = str(exc)
-            self._update(
-                run_id,
-                state="failed",
-                outcome="failed",
-                ended_at_utc=_utc_now(),
-                error=f"{type(exc).__name__}: {detail}",
-                recording=self._finalize_recording(run_id, False),
-                final_safe_state={"verified": False},
-            )
+            try:
+                self._update(
+                    run_id,
+                    state="failed",
+                    outcome="failed",
+                    ended_at_utc=_utc_now(),
+                    error=f"{type(exc).__name__}: {detail}",
+                    recording=self._finalize_recording(run_id, False),
+                    final_safe_state={"verified": False},
+                )
+            except Exception as evidence_error:
+                # _update already set the in-memory failed state. Disk failure
+                # must not skip releasing the reservation in finally.
+                with self._state_lock:
+                    self._runs[run_id]["error"] += f"; terminal persistence failed: {evidence_error}"
         finally:
             self.collector.remove_callback(callback)
             self.external_interlocks.deactivate()

@@ -403,6 +403,7 @@ class InstrumentManager:
                 backend,
                 interlocks=[interlock, external_interlocks],
                 capability_manifest=capability_manifest,
+                backend_call_timeout_s=item.get("backend_call_timeout_s", 10.0),
             )
             collector = AcquisitionCollector(
                 instrument,

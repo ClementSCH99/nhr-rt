@@ -444,3 +444,124 @@ def test_silent_sse_peer_cannot_keep_closed_observer_alive():
         server.shutdown()
         thread.join(2)
         server.server_close()
+
+
+def test_backend_timeout_fences_late_active_commands_and_keeps_stop_available():
+    from nhr9300 import NHR9300, SimulatedBackend, StaticInterlockProvider
+    from nhr9300.errors import NHRConnectionError
+    from dataclasses import replace
+    backend = SimulatedBackend('bounded')
+    instrument = NHR9300('bounded', backend, interlocks=[StaticInterlockProvider()], backend_call_timeout_s=.1)
+    instrument.connect()
+    instrument.configure_safety_limits(approved_limits())
+    instrument.arm()
+    instrument.read_measurement()
+    settings = Setpoints(state=OperatingState.CHARGE, current=1, voltage=400, power=500,
+        current_enabled=True, voltage_enabled=True, power_enabled=True)
+    instrument.configure_setpoints(settings)
+    entered = threading.Event()
+    release = threading.Event()
+    errors = []
+    def blocked():
+        entered.set()
+        release.wait(3)
+    def call(fn):
+        try:
+            fn()
+        except Exception as exc:
+            errors.append(exc)
+    first = threading.Thread(target=call, args=(lambda: instrument._call(blocked),))
+    second = threading.Thread(target=call, args=(lambda: instrument.configure_setpoints(replace(settings, current=2)),))
+    first.start()
+    try:
+        assert entered.wait(1)
+        second.start()
+        first.join(1)
+        second.join(1)
+        assert not first.is_alive() and not second.is_alive()
+        assert len(errors) == 2 and all(isinstance(exc, NHRConnectionError) for exc in errors)
+        assert instrument.may_be_energized
+        with pytest.raises(NHRConnectionError, match='fenced'):
+            instrument.connect()
+        release.set()
+        instrument.emergency_stop()
+        assert backend.setpoints.current == 1
+        assert not backend.enabled
+    finally:
+        release.set()
+        first.join(2)
+        if second.ident is not None:
+            second.join(2)
+        instrument.close()
+
+
+def test_close_of_stalled_worker_returns_error_instead_of_hanging():
+    from nhr9300 import NHR9300, SimulatedBackend, StaticInterlockProvider
+    from nhr9300.errors import NHRConnectionError
+    backend = SimulatedBackend('bounded-close')
+    instrument = NHR9300('bounded-close', backend, interlocks=[StaticInterlockProvider()], backend_call_timeout_s=.05)
+    instrument.connect()
+    entered = threading.Event()
+    release = threading.Event()
+    def blocking():
+        entered.set()
+        release.wait(3)
+    def caller():
+        with pytest.raises(NHRConnectionError):
+            instrument._call(blocking)
+    thread = threading.Thread(target=caller)
+    thread.start()
+    try:
+        assert entered.wait(1)
+        thread.join(1)
+        start = time.monotonic()
+        with pytest.raises(NHRConnectionError, match='unverified'):
+            instrument.close()
+        assert time.monotonic() - start < 1
+        assert instrument.may_be_energized
+    finally:
+        release.set()
+        thread.join(2)
+        instrument._thread.join(2)
+        instrument.close()
+    assert not backend.connected
+
+
+def test_execution_evidence_failure_releases_accepted_run(audit_runtime, monkeypatch):
+    _, controller, config = audit_runtime
+    original = controller._persist
+    calls = 0
+    def fail_after_acceptance(run_id):
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            raise NHREvidencePersistenceError('disk after acceptance')
+        original(run_id)
+    with monkeypatch.context() as patch:
+        patch.setattr(controller, '_persist', fail_after_acceptance)
+        result, created = controller.start(request_id=str(uuid.uuid4()), workflow_id='approved-rest-v1',
+            bundle_digest=config['workflow_registry'][0]['expected_bundle_digest'], operator_acknowledgement='')
+        assert created
+        controller._threads[result['run_id']].join(2)
+        assert not controller.active
+        state = controller.get(result['run_id'])
+        assert state['state'] == 'failed'
+        assert 'terminal persistence failed' in state['error']
+        assert controller._recovery_required
+
+
+def test_arm_deadline_stop_precedes_evidence_callback_failure():
+    from test_arm_lease import _active_runtime, _close
+    instrument, _, _, _, _, supervisor, _ = _active_runtime()
+    stopped = threading.Event()
+    try:
+        supervisor.deadline_callback = lambda reason: stopped.set()
+        supervisor.event_callback = Mock(side_effect=NHREvidencePersistenceError('disk'))
+        supervisor.clock = lambda: time.monotonic() + 2000
+        with supervisor._condition:
+            supervisor._condition.notify_all()
+        assert stopped.wait(1)
+    finally:
+        supervisor.event_callback = None
+        supervisor.close('test cleanup')
+        _close(instrument)

@@ -464,10 +464,16 @@ class ArmLeaseSupervisor:
                     self._condition.wait(timeout=0.2)
                     continue
                 self._deadline_reported = reason
-                self._record("refused", reason=reason)
                 callback_reason = reason
-            if callback_reason is not None and self.deadline_callback is not None:
-                self.deadline_callback(callback_reason)
+            if callback_reason is not None:
+                try:
+                    if self.deadline_callback is not None:
+                        self.deadline_callback(callback_reason)
+                finally:
+                    try:
+                        self._record("refused", reason=callback_reason)
+                    except Exception as exc:
+                        self._events.append({"decision": "evidence_error", "reason": str(exc)})
 
     def _require_safe_renewal(
         self, measurement: Measurement, current_setpoints: Setpoints

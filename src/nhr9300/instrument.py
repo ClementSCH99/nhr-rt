@@ -5,7 +5,7 @@ from __future__ import annotations
 import queue
 import threading
 import time
-from concurrent.futures import Future
+from concurrent.futures import Future, TimeoutError as FutureTimeoutError
 from dataclasses import replace
 from typing import Any, Callable, Sequence, TypeVar
 
@@ -50,9 +50,14 @@ class NHR9300:
         interlock_max_age_s: float = 2.0,
         measurement_max_age_s: float = 2.0,
         capability_manifest: CapabilityManifest | None = None,
+        backend_call_timeout_s: float = 10.0,
     ) -> None:
         self.instrument_id = instrument_id
         self._backend = backend
+        self._backend_call_timeout_s = finite_number(backend_call_timeout_s, "backend_call_timeout_s")
+        if self._backend_call_timeout_s <= 0:
+            raise NHRValidationError("backend_call_timeout_s must be positive")
+        self._worker_fault: str | None = None
         self._interlocks = list(interlocks)
         self._interlock_max_age_s = interlock_max_age_s
         self._measurement_max_age_s = measurement_max_age_s
@@ -85,12 +90,18 @@ class NHR9300:
             if function is None:
                 future.set_result(None)
                 return
+            if not future.set_running_or_notify_cancel():
+                continue
             try:
+                if self._worker_fault is not None and not self._is_stop_operation(function, args):
+                    raise NHRConnectionError(self._worker_fault)
                 future.set_result(function(*args))
             except BaseException as exc:
                 future.set_exception(exc)
 
     def _start_worker(self) -> None:
+        if self._worker_fault is not None:
+            raise NHRConnectionError(self._worker_fault)
         if self._thread is None or not self._thread.is_alive():
             self._thread = threading.Thread(
                 target=self._worker,
@@ -99,12 +110,36 @@ class NHR9300:
             )
             self._thread.start()
 
+    def _is_stop_operation(self, function: Callable[..., Any], args: tuple[Any, ...]) -> bool:
+        return (function == self._backend.close
+                or (function == self._backend.set_state and args == (OperatingState.STANDBY,))
+                or (function == self._backend.set_enabled and args == (False,)))
+
     def _call(self, function: Callable[..., T], *args: Any) -> T:
+        stopping = self._is_stop_operation(function, args)
+        if self._worker_fault is not None and not stopping:
+            raise NHRConnectionError(self._worker_fault)
         if self._thread is None or not self._thread.is_alive():
             raise NHRConnectionError(f"{self.instrument_id} worker is not running")
         future: Future[T] = Future()
         self._requests.put((function, args, future))
-        return future.result()
+        try:
+            return future.result(timeout=self._backend_call_timeout_s)
+        except FutureTimeoutError as exc:
+            if future.done():
+                raise
+            self._worker_fault = (
+                f"{self.instrument_id} backend call exceeded {self._backend_call_timeout_s:g} s; "
+                "worker fenced, output state unknown. Use independent stop/watchdog procedure; "
+                "restart service only after checking the bench."
+            )
+            self._last_error = self._worker_fault
+            self._may_be_energized = True
+            # Never replay a pending active command after a late driver return.
+            # Pending stop/close operations remain eligible to drain safely.
+            if not stopping:
+                future.cancel()
+            raise NHRConnectionError(self._worker_fault) from exc
 
     def _require_connected(self) -> None:
         if not self._connected:
@@ -165,6 +200,8 @@ class NHR9300:
 
     def connect(self) -> NHR9300:
         with self._lock:
+            if self._worker_fault is not None:
+                raise NHRConnectionError(self._worker_fault)
             if self._connected:
                 return self
             self._start_worker()
@@ -219,6 +256,9 @@ class NHR9300:
             self._armed_until = None
             if self._thread is None:
                 return
+            if not self._thread.is_alive():
+                self._thread = None
+                return
             close_error: BaseException | None = None
             if self._connected:
                 try:
@@ -229,8 +269,14 @@ class NHR9300:
                     self._connected = False
             future: Future[None] = Future()
             self._requests.put((None, (), future))
-            future.result()
-            self._thread.join(timeout=2.0)
+            try:
+                future.result(timeout=self._backend_call_timeout_s)
+            except FutureTimeoutError as exc:
+                self._may_be_energized = True
+                raise NHRConnectionError("Backend worker did not close; output remains unverified") from exc
+            self._thread.join(timeout=self._backend_call_timeout_s)
+            if self._thread.is_alive():
+                raise NHRConnectionError("Backend worker did not exit")
             self._thread = None
             if close_error is not None:
                 raise close_error

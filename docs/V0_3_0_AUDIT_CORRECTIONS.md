@@ -14,6 +14,8 @@ are cleanup candidates, not a nineteenth numbered defect.
 
 | 4: acquisition, evidence and observers | F13, F14, F15, F16, F17 | Renewal requires acquisition progress; commanded transitions invalidate CSV status cache; SSE silent reads have a one-second bound and close reports timeout; empty required providers/non-finite interlock clocks fail closed; online statistics, streamed sequence/stage extraction and streamed artifact hashing replace unbounded lifecycle allocations. 109 existing/targeted tests and 35 audit regressions passed, including seven new cases and a 30,000-row extraction below 1 MiB traced peak. |
 
-Remaining: F06, then final regression and documentation review, followed by duplication cleanup where it
+| 5: blocked worker and evidence follow-up | F06; F01/F10 follow-up | Backend calls have a configurable finite wait (default 10 s); timeout fences further non-stop operations and stale queued writes. Stop/close remain queued on the owner thread; closing a hung worker returns an explicit unverified error. No auto-reconnect after fencing. Initial execution persistence failure releases the reservation; arm deadline stop precedes evidence callbacks. 64 instrument/lease/audit tests then all 39 audit regressions passed. Physical interruption of an already-running COM call remains outside the software guarantee and depends on independent hardware protection/procedure. |
+
+Remaining: shared lifecycle cleanup, full regression and documentation review. F06 physical watchdog/driver-loss qualification remains an explicit release evidence item., followed by duplication cleanup where it
 reduces demonstrated drift. Physical qualification remains separate from these
 software tests; no release or stable-checkout merge is performed by a batch commit.
