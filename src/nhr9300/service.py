@@ -29,6 +29,7 @@ from .errors import (
     NHRStateError,
     NHRValidationError,
 )
+from .validation import finite_number, require_boolean, reject_json_constant
 from .evidence import check_output_directory
 from .external_interlocks import ExternalInterlockManager
 from .instrument import NHR9300
@@ -364,8 +365,8 @@ class InstrumentManager:
                     )
                 if approved and profile_name.strip():
                     try:
-                        controlled_stop_timeout_s = float(
-                            raw_stop_policy.get("timeout_s")
+                        controlled_stop_timeout_s = finite_number(
+                            raw_stop_policy.get("timeout_s"), "controlled stop timeout_s"
                         )
                     except (TypeError, ValueError) as exc:
                         raise NHRValidationError(
@@ -376,7 +377,7 @@ class InstrumentManager:
                             "controlled stop timeout must be greater than zero"
                         )
             interlock = StaticInterlockProvider(
-                safe=bool(item.get("operator_supervised", backend_name == "simulator"))
+                safe=require_boolean(item.get("operator_supervised", backend_name == "simulator"), "operator_supervised")
             )
             external_interlocks = ExternalInterlockManager()
             capability_manifest = None
@@ -786,7 +787,7 @@ class NHRRequestHandler(BaseHTTPRequestHandler):
             )
         if length == 0:
             return {}
-        parsed = json.loads(self.rfile.read(length).decode("utf-8"))
+        parsed = json.loads(self.rfile.read(length).decode("utf-8"), parse_constant=reject_json_constant)
         if not isinstance(parsed, dict):
             raise NHRValidationError("JSON body must be an object")
         return parsed

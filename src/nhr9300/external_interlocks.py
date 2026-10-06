@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from .errors import NHRInterlockError, NHRValidationError
+from .validation import finite_number
 from .types import InterlockSignal
 if TYPE_CHECKING:
     from .routines import ExternalTerminationCondition
@@ -117,7 +118,10 @@ class ExternalInterlockManager:
             raise NHRValidationError("timestamp_utc must be valid ISO-8601") from exc
         if parsed.tzinfo is None:
             raise NHRValidationError("timestamp_utc must include a UTC offset")
-        return parsed.astimezone(timezone.utc)
+        try:
+            return parsed.astimezone(timezone.utc)
+        except (ValueError, OverflowError) as exc:
+            raise NHRValidationError("timestamp_utc is out of range") from exc
 
     @staticmethod
     def _parse_signals(value: Any) -> dict[str, float | bool]:
@@ -130,12 +134,14 @@ class ExternalInterlockManager:
         signals: dict[str, float | bool] = {}
         for raw_name, raw_value in value.items():
             name = str(raw_name).strip()
+            if name in signals:
+                raise NHRValidationError("Duplicate normalized signal name")
             if not name:
                 raise NHRValidationError("signal names must be non-empty")
             if isinstance(raw_value, bool):
                 signals[name] = raw_value
-            elif isinstance(raw_value, (int, float)) and math.isfinite(float(raw_value)):
-                signals[name] = float(raw_value)
+            elif isinstance(raw_value, (int, float)):
+                signals[name] = finite_number(raw_value, f"signal {name!r}")
             else:
                 raise NHRValidationError(
                     f"signal {name!r} must be a finite number or boolean"
@@ -223,6 +229,8 @@ class ExternalInterlockManager:
                         self._safe_since.pop(rule.rule_id, None)
                 self._snapshots[source_id] = snapshot
                 self._source_faults.pop(source_id, None)
+                # Evaluate before another request can replace this observation.
+                self.signals()
             return self._snapshot_public(snapshot)
         except NHRValidationError as exc:
             with self._lock:
@@ -232,6 +240,7 @@ class ExternalInterlockManager:
                     or len(tracked_sources) < MAX_EXTERNAL_SOURCES
                 ):
                     self._source_faults[source_id] = str(exc)
+                    self.signals()
             raise
 
     @staticmethod

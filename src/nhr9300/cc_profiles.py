@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .errors import NHRValidationError
+from .validation import finite_number, validate_safety_values, require_boolean, reject_json_constant
 from .routines import Condition, Routine, constant_current_hold
 from .types import OperatingState, SafetyLimits
 
@@ -73,7 +74,7 @@ def _mapping(value: Any, name: str) -> Mapping[str, Any]:
 
 
 def load_cc_profile(path: str | Path) -> CCProfileConfiguration:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    data = json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=reject_json_constant)
     root = _mapping(data, "CC profile")
     limits_data = _mapping(root.get("safety_limits"), "safety_limits")
     hold_data = dict(_mapping(root.get("cc_hold"), "cc_hold"))
@@ -110,6 +111,12 @@ def validate_cc_profile(
 ) -> None:
     limits = configuration.safety_limits
     hold = configuration.cc_hold
+    validate_safety_values(limits)
+    for name in ("approved", "watchdog_enabled", "ignore_uut_temperature", "simulation_only"):
+        require_boolean(getattr(hold, name), f"cc_hold.{name}")
+    for name in ("current_a", "voltage_v", "power_w", "max_duration_s", "arm_duration_s",
+                 "current_tolerance_a", "current_settling_time_s", "minimum_active_samples"):
+        finite_number(getattr(hold, name), f"cc_hold.{name}")
     if not limits.approved or not limits.profile_name.strip():
         raise NHRValidationError("safety_limits must be explicitly approved and named")
     if not hold.approved or not hold.profile_name.strip():

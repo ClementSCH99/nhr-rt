@@ -18,6 +18,7 @@ from .errors import (
     NHRStateError,
     NHRValidationError,
 )
+from .validation import finite_number, require_boolean, validate_safety_values, validate_setpoint_values
 from .interlocks import InterlockProvider, validate_interlocks
 from .types import (
     Capabilities,
@@ -250,6 +251,7 @@ class NHR9300:
     def read_status(self) -> InstrumentStatus:
         self._require_connected()
         raw = self._call(self._backend.read_status)
+        validate_setpoint_values(raw.setpoints)
         self._last_status = raw
         return InstrumentStatus(
             instrument_id=raw.instrument_id,
@@ -282,10 +284,16 @@ class NHR9300:
     def read_measurement(self) -> Measurement:
         self._require_connected()
         measurement = self._call(self._backend.read_measurement)
+        for name in ("monotonic_s", "voltage_v", "current_a", "power_w", "capacity_charge_ah",
+                     "capacity_discharge_ah", "energy_charge_kwh", "energy_discharge_kwh", "temperature_c"):
+            value = getattr(measurement, name)
+            if value is not None:
+                finite_number(value, name)
         self._last_measurement = measurement
         return measurement
 
     def _validate_limits(self, limits: SafetyLimits) -> None:
+        validate_safety_values(limits)
         if not limits.approved or not limits.profile_name.strip():
             raise NHRValidationError(
                 "Safety limits require approved=True and a non-empty profile_name"
@@ -326,6 +334,9 @@ class NHR9300:
         return self._call(self._backend.read_safety_limits)
 
     def _validate_setpoints(self, setpoints: Setpoints) -> None:
+        validate_setpoint_values(setpoints)
+        if not isinstance(setpoints.state, OperatingState):
+            raise NHRValidationError("Setpoint state must be an OperatingState")
         if self._limits is None:
             raise NHRValidationError("Configure approved safety limits first")
         if setpoints.control_mode not in {"current", "power"}:
@@ -372,6 +383,7 @@ class NHR9300:
         self._require_connected()
         if self._limits is None:
             raise NHRStateError("Approved safety limits must be configured before arming")
+        finite_number(duration_s, "arm duration_s")
         if not 1.0 <= duration_s <= 300.0:
             raise NHRValidationError("Arm duration must be between 1 and 300 seconds")
         status = self.read_status()
@@ -394,6 +406,7 @@ class NHR9300:
         self._require_connected()
         self._require_arm()
         self._require_fresh_measurement()
+        finite_number(duration_s, "arm duration_s")
         if not 1.0 <= duration_s <= 300.0:
             raise NHRValidationError("Arm duration must be between 1 and 300 seconds")
         self._armed_until = time.monotonic() + duration_s
@@ -494,6 +507,7 @@ class NHR9300:
     def set_watchdog(self, enabled: bool) -> None:
         """Explicit opt-in only; validate watchdog behavior on the bench first."""
         self._require_connected()
+        require_boolean(enabled, "watchdog enabled")
         self._call(self._backend.set_watchdog, enabled)
 
     def read_watchdog(self) -> bool:

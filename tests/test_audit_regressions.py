@@ -158,3 +158,94 @@ def test_shutdown_rejects_http_start_and_reconnect(tmp_path):
         server.shutdown()
         thread.join(2)
         server.server_close()
+
+
+@pytest.mark.parametrize('bad', [float('nan'), float('inf'), True, 10**400])
+def test_nonfinite_and_boolean_setpoint_rejected_before_backend_write(bad):
+    from nhr9300.errors import NHRValidationError
+    instrument, backend = make_instrument()
+    with instrument:
+        instrument.configure_safety_limits(approved_limits())
+        instrument.arm()
+        instrument.read_measurement()
+        with pytest.raises(NHRValidationError):
+            instrument.configure_setpoints(Setpoints(state=OperatingState.CHARGE, current=bad))
+        assert not backend.enabled
+
+
+@pytest.mark.parametrize('bad', ['false', 1, None])
+def test_explicit_safety_approval_rejects_non_boolean(bad):
+    from nhr9300.errors import NHRValidationError
+    instrument, _ = make_instrument()
+    with instrument:
+        with pytest.raises(NHRValidationError):
+            instrument.configure_safety_limits(approved_limits(approved=bad))
+
+
+def test_first_csv_value_must_be_finite():
+    from nhr9300.sequences import ProfilePoint, validate_profile_points
+    from nhr9300.errors import NHRValidationError
+    with pytest.raises(NHRValidationError):
+        validate_profile_points([ProfilePoint(0, float('nan')), ProfilePoint(1, 0)])
+
+
+@pytest.mark.parametrize('bad', [float('nan'), float('inf'), True])
+def test_controlled_stop_timeout_requires_finite_non_boolean(tmp_path, bad):
+    from nhr9300.errors import NHRValidationError
+    config = _config(tmp_path, _profile(tmp_path / 'workflow.json'))
+    config['instruments'][0]['controlled_stop_policy'] = {'approved': True, 'profile_name': 'test', 'timeout_s': bad}
+    with pytest.raises(NHRValidationError):
+        InstrumentManager(config)
+
+
+@pytest.mark.parametrize('bad', ['false', 1])
+def test_profile_boolean_gates_are_strict(tmp_path, bad):
+    import json
+    from nhr9300.profiles import load_workflow_profile, validate_workflow_profile
+    from nhr9300.errors import NHRValidationError
+    path = _profile(tmp_path / 'workflow.json')
+    original = json.loads(path.read_text())
+    for section in ('watchdog_enabled', 'safety_limits', 'workflow_limits'):
+        data = json.loads(json.dumps(original))
+        if section == 'watchdog_enabled':
+            data[section] = bad
+        else:
+            data[section]['approved'] = bad
+        path.write_text(json.dumps(data))
+        with pytest.raises(NHRValidationError):
+            validate_workflow_profile(load_workflow_profile(path), hardware=False)
+
+
+def test_source_latches_each_unsafe_submission_before_safe_replacement():
+    from datetime import datetime, timezone
+    from nhr9300.external_interlocks import ExternalInterlockManager, ExternalInterlockRule
+    source = ExternalInterlockManager()
+    def send(seq, value, health='ok'):
+        source.submit('bms', {'sequence': seq, 'timestamp_utc': datetime.now(timezone.utc).isoformat(),
+            'health': health, 'signals': {'v': value}})
+    send(0, 90)
+    source.activate([ExternalInterlockRule('voltage', 'bms', 'v', 'maximum', 'V', 'both', 2, maximum=100)],
+        phase='runtime', latch_runtime=True)
+    send(1, 110)
+    send(2, 90)
+    signal = source.signals()[0]
+    assert not signal.safe
+    assert signal.value == 110
+    assert signal.source_sequence == 1
+
+
+def test_overflow_rejection_is_latched_before_healthy_replacement():
+    from datetime import datetime, timezone
+    from nhr9300.external_interlocks import ExternalInterlockManager, ExternalInterlockRule
+    from nhr9300.errors import NHRValidationError
+    source = ExternalInterlockManager()
+    def send(seq, value):
+        source.submit('bms', {'sequence': seq, 'timestamp_utc': datetime.now(timezone.utc).isoformat(),
+            'health': 'ok', 'signals': {'v': value}})
+    send(0, 90)
+    source.activate([ExternalInterlockRule('voltage', 'bms', 'v', 'maximum', 'V', 'both', 2, maximum=100)],
+        phase='runtime', latch_runtime=True)
+    with pytest.raises(NHRValidationError):
+        send(1, 10**400)
+    send(2, 90)
+    assert source.signals()[0].reason.startswith('source_rejected')

@@ -14,6 +14,7 @@ from .sequences import (
     load_profile_csv,
 )
 from .errors import NHRValidationError
+from .validation import finite_number, validate_safety_values, reject_json_constant
 from .external_interlocks import (
     APPLIES,
     COMPARISONS,
@@ -217,10 +218,7 @@ def _mapping(value: Any, name: str) -> Mapping[str, Any]:
 
 
 def _positive(value: Any, name: str) -> float:
-    try:
-        converted = float(value)
-    except (TypeError, ValueError) as exc:
-        raise NHRValidationError(f"{name} must be a number greater than zero") from exc
+    converted = finite_number(value, name)
     if converted <= 0.0:
         raise NHRValidationError(f"{name} must be greater than zero")
     return converted
@@ -230,8 +228,8 @@ def _non_negative(value: Any, name: str) -> float:
     if isinstance(value, bool):
         raise NHRValidationError(f"{name} must be a finite number greater than or equal to zero")
     try:
-        converted = float(value)
-    except (TypeError, ValueError) as exc:
+        converted = finite_number(value, name)
+    except (TypeError, ValueError, OverflowError) as exc:
         raise NHRValidationError(
             f"{name} must be a finite number greater than or equal to zero"
         ) from exc
@@ -250,7 +248,7 @@ def _required_bool(value: Any, name: str) -> bool:
 
 def load_workflow_profile(path: str | Path) -> WorkflowConfiguration:
     source = Path(path).resolve()
-    root = _mapping(json.loads(source.read_text(encoding="utf-8")), "workflow profile")
+    root = _mapping(json.loads(source.read_text(encoding="utf-8"), parse_constant=reject_json_constant), "workflow profile")
     allowed_root = {
         "test_description", "bench_description", "stop_procedure",
         "expected_resource", "expected_serial_number", "simulation_initial_voltage_v",
@@ -394,7 +392,7 @@ def load_workflow_profile(path: str | Path) -> WorkflowConfiguration:
             expected_resource=str(root.get("expected_resource", "")),
             expected_serial_number=str(root.get("expected_serial_number", "")),
             simulation_initial_voltage_v=float(root.get("simulation_initial_voltage_v", 90.0)),
-            watchdog_enabled=bool(root.get("watchdog_enabled", False)),
+            watchdog_enabled=_required_bool(root.get("watchdog_enabled", False), "watchdog_enabled"),
             safety_limits=limits,
             workflow_limits=workflow,
             stages=tuple(stages),
@@ -408,6 +406,10 @@ def load_workflow_profile(path: str | Path) -> WorkflowConfiguration:
 
 def validate_workflow_profile(configuration: WorkflowConfiguration, *, hardware: bool) -> None:
     limits = configuration.safety_limits
+    validate_safety_values(limits)
+    _required_bool(configuration.watchdog_enabled, "watchdog_enabled")
+    _required_bool(configuration.workflow_limits.approved, "workflow_limits.approved")
+    finite_number(configuration.simulation_initial_voltage_v, "simulation_initial_voltage_v")
     workflow = configuration.workflow_limits
     sop = configuration.sop_control
     if sop is not None:
@@ -559,6 +561,11 @@ def validate_workflow_profile(configuration: WorkflowConfiguration, *, hardware:
 
     names: set[str] = set()
     for stage in configuration.stages:
+        for name in ("duration_s", "current_a", "voltage_v", "power_w", "cutoff_current_a",
+                     "charge_voltage_limit_v", "discharge_voltage_limit_v"):
+            value = getattr(stage, name)
+            if value is not None:
+                finite_number(value, f"{stage.name}.{name}")
         if not stage.name.strip() or stage.name in names:
             raise NHRValidationError("Stage names must be non-empty and unique")
         names.add(stage.name)
@@ -719,6 +726,7 @@ def validate_workflow_profile(configuration: WorkflowConfiguration, *, hardware:
         for condition in stage.termination_conditions + (
             (stage.termination,) if stage.termination is not None else ()
         ):
+            finite_number(condition.value, "termination value")
             if not math.isfinite(condition.value):
                 raise NHRValidationError("Termination value must be finite")
             if isinstance(condition, Condition) and condition.field != "temperature" and condition.value <= 0.0:

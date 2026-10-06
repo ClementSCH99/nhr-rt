@@ -11,6 +11,7 @@ from typing import Callable
 
 from .errors import NHRConnectionError, NHRStateError, NHRValidationError
 from .instrument import NHR9300
+from .validation import finite_number, validate_safety_values
 from .types import (
     InstrumentStatus,
     Measurement,
@@ -293,7 +294,10 @@ class LowSetpointValidator:
         *,
         qualification_name: str = "Low-setpoint qualification",
     ) -> None:
-        if not profile.approved or not profile.profile_name.strip():
+        validate_safety_values(limits)
+        for name in ("current_a", "voltage_v", "power_w", "duration_s", "arm_duration_s"):
+            finite_number(getattr(profile, name), name)
+        if profile.approved is not True or not profile.profile_name.strip():
             raise NHRValidationError(
                 f"{qualification_name} requires its own approved, named profile"
             )

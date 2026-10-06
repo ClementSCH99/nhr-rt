@@ -14,6 +14,7 @@ from typing import Any, Callable, Literal, Sequence
 
 from .acquisition import AcquisitionCollector, AcquisitionStatistics
 from .errors import NHRRoutineError, NHRValidationError
+from .validation import finite_number
 from .instrument import NHR9300
 from .qualification import require_disabled_inactive
 from .routines import (
@@ -64,6 +65,9 @@ def validate_profile_points(points: Sequence[ProfilePoint]) -> None:
         raise NHRValidationError("A dynamic profile requires at least two rows")
     if points[0].time_s != 0.0:
         raise NHRValidationError("The first dynamic profile time must be 0")
+    for point in points:
+        finite_number(point.time_s, "profile time_s")
+        finite_number(point.value, "profile value")
     for previous, current in zip(points, points[1:]):
         if not (math.isfinite(current.time_s) and math.isfinite(current.value)):
             raise NHRValidationError("Dynamic profile values must be finite")
