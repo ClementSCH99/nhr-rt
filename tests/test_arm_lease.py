@@ -60,7 +60,8 @@ def _active_runtime():
             control_mode="current",
         )
     )
-    collector = SimpleNamespace(running=True, error=None)
+    collector = SimpleNamespace(running=True, error=None,
+        latest=SimpleNamespace(measurement=measurement), last_progress_monotonic=time.monotonic())
     stop_event = threading.Event()
     supervisor = ArmLeaseSupervisor(
         run_id="run-1",

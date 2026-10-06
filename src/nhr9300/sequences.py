@@ -9,9 +9,10 @@ import re
 import threading
 import time
 import uuid
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Literal, Sequence
+from typing import Any, Callable, Iterable, Literal, Sequence
 
 from .acquisition import AcquisitionCollector, AcquisitionStatistics
 from .errors import NHRRoutineError, NHRValidationError
@@ -411,51 +412,47 @@ def _split_global_csv(
     stages: Sequence[SequenceStage],
     results: Sequence[RoutineResult],
     *,
-    snapshot: tuple[list[str], list[dict[str, str]]] | None = None,
+    snapshot: tuple[list[str], Iterable[dict[str, str]]] | None = None,
     evidence_dir: Path | None = None,
 ) -> tuple[str, list[int]]:
     path = Path(global_path)
-    if snapshot is None:
-        with path.open(newline="", encoding="utf-8") as handle:
-            reader = csv.DictReader(handle)
-            if reader.fieldnames is None:
-                raise NHRRoutineError("Global acquisition CSV has no header")
-            fieldnames = list(reader.fieldnames)
-            rows = list(reader)
-    else:
-        fieldnames, rows = snapshot
-    routine_ids = {result.routine_id for result in results}
-    sequence_rows = [row for row in rows if row["routine_id"] in routine_ids]
     if evidence_dir is None:
-        sequence_path = path.with_name(
-            f"{path.stem}__sequence_{results[0].routine_id[:8]}{path.suffix}"
-        )
+        sequence_path = path.with_name(f"{path.stem}__sequence_{results[0].routine_id[:8]}{path.suffix}")
         stage_dir = sequence_path.parent
     else:
         evidence_dir.mkdir(parents=True, exist_ok=True)
         sequence_path = evidence_dir / "sequence.csv"
         stage_dir = evidence_dir / "stages"
         stage_dir.mkdir(parents=True, exist_ok=True)
-    with sequence_path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(sequence_rows)
-    counts: list[int] = []
-    for index, (stage, result) in enumerate(zip(stages, results)):
-        stage_rows = [
-            row for row in sequence_rows if row["routine_id"] == result.routine_id
-        ]
-        if evidence_dir is None:
-            stage_path = _stage_csv_path(sequence_path, index, stage.name)
+    counts = [0] * len(results)
+    with ExitStack() as stack:
+        if snapshot is None:
+            reader = csv.DictReader(stack.enter_context(path.open(newline="", encoding="utf-8")))
+            if reader.fieldnames is None:
+                raise NHRRoutineError("Global acquisition CSV has no header")
+            fieldnames, rows = list(reader.fieldnames), reader
         else:
-            safe_name = re.sub(r"[^A-Za-z0-9._-]+", "-", stage.name).strip("-.") or "stage"
-            stage_path = stage_dir / f"{index + 1:02d}-{safe_name}.csv"
-        with stage_path.open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.DictWriter(handle, fieldnames=fieldnames)
+            fieldnames, rows = snapshot
+        sequence_writer = csv.DictWriter(stack.enter_context(sequence_path.open("w", newline="", encoding="utf-8")), fieldnames=fieldnames)
+        sequence_writer.writeheader()
+        writers = {}
+        for index, (stage, result) in enumerate(zip(stages, results)):
+            if evidence_dir is None:
+                stage_path = _stage_csv_path(sequence_path, index, stage.name)
+            else:
+                safe_name = re.sub(r"[^A-Za-z0-9._-]+", "-", stage.name).strip("-.") or "stage"
+                stage_path = stage_dir / f"{index + 1:02d}-{safe_name}.csv"
+            writer = csv.DictWriter(stack.enter_context(stage_path.open("w", newline="", encoding="utf-8")), fieldnames=fieldnames)
             writer.writeheader()
-            writer.writerows(stage_rows)
-        result.csv_path = str(stage_path.resolve())
-        counts.append(len(stage_rows))
+            writers[result.routine_id] = (index, writer)
+            result.csv_path = str(stage_path.resolve())
+        for row in rows:
+            target = writers.get(row["routine_id"])
+            if target is not None:
+                index, writer = target
+                sequence_writer.writerow(row)
+                writer.writerow(row)
+                counts[index] += 1
     return str(sequence_path.resolve()), counts
 
 
@@ -604,13 +601,11 @@ class SequenceRunner:
             result.global_acquisition = self.collector.statistics()
         if result.global_csv_path is None:
             raise NHRRoutineError("Sequence acquisition did not produce a global CSV")
-        result.global_csv_path, result.stage_sample_counts = _split_global_csv(
-            result.global_csv_path,
-            executed_stages,
-            result.stages,
-            snapshot=self.collector.csv_snapshot(),
-            evidence_dir=self.evidence_dir,
-        )
+        with self.collector.csv_snapshot_rows() as snapshot:
+            result.global_csv_path, result.stage_sample_counts = _split_global_csv(
+                result.global_csv_path, executed_stages, result.stages,
+                snapshot=snapshot, evidence_dir=self.evidence_dir,
+            )
         for stage_result in result.stages:
             totals = _csv_directional_totals(stage_result.csv_path)
             result.capacity_charge_ah += totals["capacity_charge_ah"]

@@ -12,6 +12,8 @@ are cleanup candidates, not a nineteenth numbered defect.
 
 | 3: bundle and local HTTP | F11, F12, F18 | Parse profile and dynamic CSV from captured bytes. Reject foreign Host/Origin and non-JSON control media types. Reject unsupported IPv6 listener clearly. 97 of 98 initial integration tests passed; only diagnostic wording failed, corrected and confirmed with 43 monitor/audit tests passing. Six new regressions. |
 
-Remaining: F06, F13–F17, followed by duplication cleanup where it
+| 4: acquisition, evidence and observers | F13, F14, F15, F16, F17 | Renewal requires acquisition progress; commanded transitions invalidate CSV status cache; SSE silent reads have a one-second bound and close reports timeout; empty required providers/non-finite interlock clocks fail closed; online statistics, streamed sequence/stage extraction and streamed artifact hashing replace unbounded lifecycle allocations. 109 existing/targeted tests and 35 audit regressions passed, including seven new cases and a 30,000-row extraction below 1 MiB traced peak. |
+
+Remaining: F06, then final regression and documentation review, followed by duplication cleanup where it
 reduces demonstrated drift. Physical qualification remains separate from these
 software tests; no release or stable-checkout merge is performed by a batch commit.

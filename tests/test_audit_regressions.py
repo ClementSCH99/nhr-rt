@@ -313,3 +313,134 @@ def test_ipv6_listener_is_explicitly_unsupported():
         build_server({}, host='::1', announce=False)
     with pytest.raises(ValueError, match='IPv4'):
         build_monitor(lambda: {}, 'sim', host='::1')
+
+
+def test_renewal_refuses_stalled_acquisition_despite_fresh_control_measurement():
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from test_arm_lease import _active_runtime, _close
+    instrument, _, _, collector, _, supervisor, measurement = _active_runtime()
+    try:
+        collector.latest = SimpleNamespace(measurement=replace(measurement, monotonic_s=time.monotonic() - 100))
+        collector.last_progress_monotonic = time.monotonic() - 100
+        with pytest.raises(NHRStateError, match='not progressing'):
+            supervisor._require_safe_renewal(measurement, instrument.read_status().setpoints)
+    finally:
+        _close(instrument)
+
+
+def test_csv_command_transition_invalidates_status_cache():
+    from nhr9300.acquisition import AcquisitionCollector, AcquisitionSample
+    from dataclasses import replace
+    instrument, _ = make_instrument()
+    with instrument:
+        instrument.configure_safety_limits(approved_limits())
+        instrument.arm()
+        instrument.read_measurement()
+        settings = Setpoints(state=OperatingState.CHARGE, current=2, voltage=400, power=500,
+            current_enabled=True, voltage_enabled=True, power_enabled=True)
+        instrument.configure_setpoints(settings)
+        collector = AcquisitionCollector(instrument)
+        assert collector._row(AcquisitionSample(instrument.read_measurement()))['state'] == 'charge'
+        instrument.configure_setpoints(replace(settings, state=OperatingState.DISCHARGE, current=3, voltage=300))
+        row = collector._row(AcquisitionSample(instrument.read_measurement()))
+        assert row['state'] == 'discharge'
+        assert row['setpoint_current_a'] == 3
+        instrument.emergency_stop()
+
+
+def test_online_statistics_preserve_count_rate_mean_and_max_without_history():
+    from nhr9300.acquisition import AcquisitionCollector
+    collector = AcquisitionCollector(Mock())
+    for stamp in (1.0, 1.2, 1.5, 1.7):
+        collector._record_sample_time(stamp)
+    stats = collector.statistics()
+    assert stats.sample_count == 4
+    assert stats.effective_rate_hz == pytest.approx(3 / .7)
+    assert stats.mean_interval_s == pytest.approx(.7 / 3)
+    assert stats.max_interval_s == pytest.approx(.3)
+    for index in range(10000):
+        collector._record_sample_time(2 + index * .2)
+    assert collector.statistics().sample_count == 10004
+    assert not hasattr(collector, '_sample_times')
+
+
+def test_csv_stream_snapshot_excludes_later_appends_and_does_not_materialize(tmp_path):
+    import csv
+    from nhr9300.acquisition import AcquisitionCollector
+    collector = AcquisitionCollector(Mock(), csv_path=tmp_path / 'global.csv')
+    path = collector.csv_path
+    with path.open('w', newline='', encoding='utf-8') as handle:
+        writer = csv.writer(handle)
+        writer.writerow(['routine_id', 'value'])
+        writer.writerow(['first', 1])
+    with collector.csv_snapshot_rows() as (fields, rows):
+        assert fields == ['routine_id', 'value']
+        assert not isinstance(rows, list)
+        with path.open('a', newline='', encoding='utf-8') as handle:
+            csv.writer(handle).writerow(['later', 2])
+        assert list(rows) == [{'routine_id': 'first', 'value': '1'}]
+
+
+def test_sequence_csv_extraction_streams_large_generator_with_bounded_memory(tmp_path):
+    import tracemalloc
+    from nhr9300.sequences import _split_global_csv, SequenceStage
+    from nhr9300.routines import rest_period
+    from nhr9300.types import RoutineResult
+    stage = SequenceStage('rest', rest_period(name='rest', duration_s=.1))
+    result = RoutineResult('rest')
+    result.routine_id = 'audit'
+    rows = ({'routine_id': 'audit', 'value': str(index)} for index in range(30000))
+    tracemalloc.start()
+    try:
+        _, counts = _split_global_csv(str(tmp_path / 'global.csv'), [stage], [result],
+            snapshot=(['routine_id', 'value'], rows), evidence_dir=tmp_path / 'evidence')
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert counts == [30000]
+    assert peak < 1024 * 1024
+
+
+def test_required_empty_provider_and_nonfinite_time_fail_closed():
+    from nhr9300.interlocks import validate_interlocks, CallbackInterlockProvider, StaticInterlockProvider, CompositeInterlockProvider
+    from nhr9300.external_interlocks import ExternalInterlockManager
+    from nhr9300.types import InterlockSignal
+    from nhr9300.errors import NHRInterlockError
+    safe = StaticInterlockProvider()
+    with pytest.raises(NHRInterlockError):
+        validate_interlocks([CompositeInterlockProvider([safe, CallbackInterlockProvider(lambda: [])])], 2)
+    with pytest.raises(NHRInterlockError):
+        validate_interlocks([safe, CallbackInterlockProvider(lambda: [InterlockSignal('bms', True, float('nan'))])], 2)
+    assert validate_interlocks([safe, ExternalInterlockManager()], 2)
+
+
+def test_silent_sse_peer_cannot_keep_closed_observer_alive():
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from nhr9300.client import ManagedEventObserver
+    connected = threading.Event()
+    release = threading.Event()
+    class Silent(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream')
+            self.end_headers()
+            self.wfile.flush()
+            connected.set()
+            release.wait(3)
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Silent)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    observer = ManagedEventObserver(NHRServiceClient('http://%s:%s' % server.server_address), 'audit').start()
+    try:
+        assert connected.wait(1)
+        observer.close(timeout_s=2)
+        assert not observer._thread.is_alive()
+    finally:
+        release.set()
+        observer.close()
+        server.shutdown()
+        thread.join(2)
+        server.server_close()

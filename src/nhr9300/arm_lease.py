@@ -480,6 +480,12 @@ class ArmLeaseSupervisor:
             )
         now = self.clock()
         max_age = self.instrument.observability_state()["measurement_max_age_s"]
+        progress = self.collector.last_progress_monotonic
+        latest = self.collector.latest
+        if (progress is None or latest is None
+                or now - progress > max_age
+                or now - latest.measurement.monotonic_s > max_age):
+            raise NHRStateError("Service-owned acquisition is not progressing")
         if now - measurement.monotonic_s > max_age:
             raise NHRStateError("Latest NHR measurement is stale")
         if not self.instrument.read_watchdog():

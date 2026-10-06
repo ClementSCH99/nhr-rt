@@ -273,6 +273,11 @@ class ExternalInterlockManager:
             self._latched.clear()
             self._safe_since.clear()
 
+    @property
+    def allows_empty_signals(self) -> bool:
+        with self._lock:
+            return not any(self._applies(rule, self._phase) for rule in self._rules)
+
     def set_phase(self, phase: str) -> None:
         if phase not in {"pre_start", "runtime"}:
             raise ValueError(f"Unsupported external interlock phase: {phase}")

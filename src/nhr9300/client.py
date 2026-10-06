@@ -473,7 +473,8 @@ class NHRServiceClient:
             headers={"Accept": "text/event-stream"},
         )
         try:
-            with urlopen(request, timeout=None) as response:
+            # Runtime SSE sends keepalives every 0.25 s; a silent peer is failed.
+            with urlopen(request, timeout=1.0) as response:
                 event_name: str | None = None
                 for raw_line in response:
                     if stop_event is not None and stop_event.is_set():
@@ -765,3 +766,5 @@ class ManagedEventObserver:
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout_s)
+            if self._thread.is_alive():
+                raise NHRTransportError("Runtime observer did not stop before close timeout")

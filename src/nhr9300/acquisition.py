@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import csv
 import queue
-import statistics
+from contextlib import contextmanager
 import threading
 import time
 
@@ -110,7 +110,12 @@ class AcquisitionCollector:
         self._step = ""
         self._started_monotonic: float | None = None
         self._stopped_monotonic: float | None = None
-        self._sample_times: list[float] = []
+        self._sample_count = 0
+        self._first_monotonic: float | None = None
+        self._last_monotonic: float | None = None
+        self._interval_sum = 0.0
+        self._max_interval: float | None = None
+        self.last_progress_monotonic: float | None = None
         self._first_sample_at: datetime | None = None
         self._overrun_count = 0
         self._statistics_lock = threading.Lock()
@@ -118,6 +123,7 @@ class AcquisitionCollector:
         self._session_sink: CsvMeasurementSink | None = None
         self._session_error: str | None = None
         self._cached_status: InstrumentStatus | None = None
+        self._cached_status_generation: int | None = None
         self._status_read_monotonic: float | None = None
         self.error: str | None = None
 
@@ -194,7 +200,12 @@ class AcquisitionCollector:
         with self._statistics_lock:
             self._started_monotonic = time.monotonic()
             self._stopped_monotonic = None
-            self._sample_times = []
+            self._sample_count = 0
+            self._first_monotonic = None
+            self._last_monotonic = None
+            self._interval_sum = 0.0
+            self._max_interval = None
+            self.last_progress_monotonic = None
             self._first_sample_at = None
             self._overrun_count = 0
             self.error = None
@@ -237,37 +248,30 @@ class AcquisitionCollector:
                 )
             self._thread = None
 
-    def statistics(self) -> AcquisitionStatistics:
-        """Return timing evidence without touching the instrument."""
+    def _record_sample_time(self, sample_time: float) -> None:
         with self._statistics_lock:
-            started = self._started_monotonic
-            stopped = self._stopped_monotonic
-            sample_times = list(self._sample_times)
-            overrun_count = self._overrun_count
-            error = self.error
-        if started is None:
-            elapsed = 0.0
-        else:
-            elapsed = max(0.0, (stopped or time.monotonic()) - started)
-        intervals = [
-            current - previous
-            for previous, current in zip(sample_times, sample_times[1:])
-        ]
-        observed_span = (
-            sample_times[-1] - sample_times[0] if len(sample_times) >= 2 else 0.0
-        )
-        return AcquisitionStatistics(
-            requested_rate_hz=self.rate_hz,
-            sample_count=len(sample_times),
-            elapsed_s=elapsed,
-            effective_rate_hz=(
-                (len(sample_times) - 1) / observed_span if observed_span else 0.0
-            ),
-            mean_interval_s=(statistics.fmean(intervals) if intervals else None),
-            max_interval_s=(max(intervals) if intervals else None),
-            overrun_count=overrun_count,
-            error=error,
-        )
+            if self._last_monotonic is not None:
+                interval = sample_time - self._last_monotonic
+                self._interval_sum += interval
+                self._max_interval = max(self._max_interval or 0.0, interval)
+            else:
+                self._first_monotonic = sample_time
+            self._last_monotonic = sample_time
+            self._sample_count += 1
+
+    def statistics(self) -> AcquisitionStatistics:
+        """Return constant-memory timing evidence without touching the instrument."""
+        with self._statistics_lock:
+            elapsed = (0.0 if self._started_monotonic is None else
+                       max(0.0, (self._stopped_monotonic or time.monotonic()) - self._started_monotonic))
+            count = self._sample_count
+            span = (0.0 if count < 2 else self._last_monotonic - self._first_monotonic)
+            return AcquisitionStatistics(
+                requested_rate_hz=self.rate_hz, sample_count=count, elapsed_s=elapsed,
+                effective_rate_hz=((count - 1) / span if span else 0.0),
+                mean_interval_s=(self._interval_sum / (count - 1) if count > 1 else None),
+                max_interval_s=self._max_interval, overrun_count=self._overrun_count, error=self.error,
+            )
 
     def start_session_recording(self, path: Path) -> None:
         """Open a run-owned CSV, independent of collector restarts/observers."""
@@ -301,16 +305,30 @@ class AcquisitionCollector:
             if self._session_error:
                 raise OSError(self._session_error)
 
-    def csv_snapshot(self) -> tuple[list[str], list[dict[str, str]]]:
-        """Read one consistent snapshot of the service-owned CSV."""
+    @contextmanager
+    def csv_snapshot_rows(self):
+        """Stream only the complete records present at the snapshot boundary.
+
+        Writers flush every row under the sink lock. Capture their byte boundary
+        briefly, then read that immutable prefix without holding up acquisition.
+        """
         if self.csv_path is None:
             raise NHRValidationError("Acquisition has no CSV path")
         with self._sink_lock:
-            with self.csv_path.open(newline="", encoding="utf-8") as handle:
-                reader = csv.DictReader(handle)
-                if reader.fieldnames is None:
-                    raise NHRValidationError("Acquisition CSV has no header")
-                return list(reader.fieldnames), list(reader)
+            boundary = self.csv_path.stat().st_size
+        with self.csv_path.open("rb") as handle:
+            def lines():
+                while handle.tell() < boundary:
+                    yield handle.readline().decode("utf-8")
+            reader = csv.DictReader(lines())
+            if reader.fieldnames is None:
+                raise NHRValidationError("Acquisition CSV has no header")
+            yield list(reader.fieldnames), reader
+
+    def csv_snapshot(self) -> tuple[list[str], list[dict[str, str]]]:
+        """Materialize a small snapshot; long-run evidence uses csv_snapshot_rows."""
+        with self.csv_snapshot_rows() as (fields, rows):
+            return fields, list(rows)
 
     def _publish(self, sample: AcquisitionSample) -> None:
         self.latest = sample
@@ -335,10 +353,13 @@ class AcquisitionCollector:
         now = time.monotonic()
         if (
             self._cached_status is None
+            or self._cached_status_generation != self.instrument.status_generation
             or self._status_read_monotonic is None
             or now - self._status_read_monotonic >= self.status_refresh_interval_s
         ):
+            generation = self.instrument.status_generation
             self._cached_status = self.instrument.read_status()
+            self._cached_status_generation = generation
             self._status_read_monotonic = now
         status = self._cached_status
         return {
@@ -384,7 +405,7 @@ class AcquisitionCollector:
                     with self._statistics_lock:
                         if self._first_sample_at is None:
                             self._first_sample_at = measurement.timestamp_utc
-                        self._sample_times.append(measurement.monotonic_s)
+                    self._record_sample_time(measurement.monotonic_s)
                     if active_sinks or self._session_sink is not None:
                         row = self._row(sample)
                         with self._sink_lock:
@@ -420,6 +441,7 @@ class AcquisitionCollector:
                         except Exception as stop_exc:
                             self.error = f"{self.error}; emergency stop: {stop_exc}"
                     break
+                self.last_progress_monotonic = time.monotonic()
                 deadline += period
                 if time.monotonic() > deadline:
                     with self._statistics_lock:

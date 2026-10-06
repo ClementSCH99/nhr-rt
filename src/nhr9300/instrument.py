@@ -70,6 +70,7 @@ class NHR9300:
         self._last_status: InstrumentStatus | None = None
         self._last_error: str | None = None
         self._may_be_energized = False
+        self._status_generation = 0
         self._lock = threading.RLock()
 
     def __enter__(self) -> NHR9300:
@@ -264,6 +265,15 @@ class NHR9300:
             last_error=self._last_error,
         )
 
+    @property
+    def status_generation(self) -> int:
+        with self._lock:
+            return self._status_generation
+
+    def _invalidate_status(self) -> None:
+        with self._lock:
+            self._status_generation += 1
+
     def cached_status(self) -> InstrumentStatus | None:
         """Return the last observed status without touching the backend."""
         with self._lock:
@@ -375,6 +385,7 @@ class NHR9300:
             self._require_fresh_measurement()
         if active_state:
             self._may_be_energized = True
+        self._invalidate_status()
         self._call(self._backend.configure_setpoints, setpoints)
         status = self.read_status()
         self._may_be_energized = status.enabled and active_state
@@ -437,6 +448,7 @@ class NHR9300:
         self._require_arm()
         self._require_fresh_measurement()
         self._may_be_energized = True
+        self._invalidate_status()
         self._call(self._backend.set_enabled, True)
         status = self.read_status()
         self._may_be_energized = status.state in (
@@ -455,6 +467,7 @@ class NHR9300:
 
     def standby(self) -> None:
         self._require_connected()
+        self._invalidate_status()
         self._call(self._backend.set_state, OperatingState.STANDBY)
         if self._last_status is not None:
             self._last_status = replace(
@@ -464,6 +477,7 @@ class NHR9300:
 
     def disable(self) -> None:
         self._require_connected()
+        self._invalidate_status()
         try:
             self._call(self._backend.set_state, OperatingState.STANDBY)
         finally:
@@ -478,6 +492,7 @@ class NHR9300:
             self._may_be_energized = False
 
     def emergency_stop(self, reason: str = "emergency stop requested") -> None:
+        self._invalidate_status()
         self._last_error = reason
         self._armed_until = None
         # Stop writes can fail after partial effects: retain uncertainty.

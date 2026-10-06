@@ -15,7 +15,7 @@ from .arm_lease import ArmLeaseSupervisor
 from .dynamic_control import SoPController
 from .backends.ivi import IVIBackend
 from .backends.simulator import SimulatedBackend
-from .evidence import atomic_write_json
+from .evidence import atomic_write_json, describe_file
 from .instrument import NHR9300
 from .interlocks import StaticInterlockProvider
 from .profiles import load_workflow_profile, validate_workflow_profile
@@ -78,15 +78,15 @@ def _write_artifact_manifest(
         path = Path(raw_path).resolve()
         if not path.is_file():
             return
-        content = path.read_bytes()
+        description = describe_file(path, role)
         artifacts.append(
             {
                 "role": role,
                 "path": str(path),
                 "instrument_id": instrument_id,
                 "run_id": report["run_id"],
-                "sha256": hashlib.sha256(content).hexdigest(),
-                "size_bytes": len(content),
+                "sha256": description["sha256"],
+                "size_bytes": description["size_bytes"],
                 **extra,
             }
         )
