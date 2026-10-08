@@ -40,3 +40,35 @@ qualify the largest supported session timing if claiming 8/12-hour capacity;
 perform final operator UI review; then authorize stable integration, version bump
 and publication. M6.5 remains excluded. No physical equipment was connected,
 no approved local profile was edited, no push and no merge to main occurred.
+
+
+## October 8 follow-up: snapshot acknowledgements during physical preflight
+
+The operator's `preflight-20261008T144404-35563947` completed successfully with
+verified final safe state. The nominal runner never sent a workflow start:
+its dedicated snapshot publisher timed out waiting for an acknowledgement.
+The service had already accepted gate sequence 9 at 14:44:05.884546 UTC, but
+synchronous observer notification then waited for the facade lock during
+preflight cleanup. The same synchronous notification path also handles live BMS snapshots.
+
+Snapshot validation and unsafe-source latching remain synchronous. Only the
+observer notification now uses the existing bounded runtime publisher. The
+interlock event type and payload schema are preserved through a shared builder;
+no additional thread or queue is introduced and no freshness limit is extended.
+Two HTTP regression cases hold the facade lock while publishing healthy and
+unsafe-then-healthy inputs: receipts complete without that lock, the unsafe
+input remains latched, and the ordinary interlock event follows lock release.
+Focused verification: 56 audit/external-interlock tests passed in 16.22 s.
+
+The local ignored runner now retains the preflight report before raising a
+publisher error. The failed runner's historical preflight files were copied to
+its evidence folder without modifying the originals. The local suite also has
+an operator-invoked controlled service shutdown helper for applying updates.
+No physical service restart, shutdown or workflow was performed by Codex during
+this fix. The operator must stop the old service before regenerating approval
+hashes for the new commit, restart explicitly and repeat nominal acceptance.
+
+Final complete software suite for this follow-up: **279 passed, 2 skipped in 162.77 s**.
+The first full check exposed the interlock-event type/order compatibility issue
+(278 passed, one failed); it was repaired before the complete final run.
+The two added lock/receipt cases bring the audit regression file to 41 cases.

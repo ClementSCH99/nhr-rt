@@ -565,3 +565,58 @@ def test_arm_deadline_stop_precedes_evidence_callback_failure():
         supervisor.event_callback = None
         supervisor.close('test cleanup')
         _close(instrument)
+
+
+@pytest.mark.parametrize("unsafe_first", [False, True])
+def test_snapshot_ack_and_latching_do_not_wait_for_facade_lock(tmp_path, unsafe_first):
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime, timezone
+    from nhr9300.external_interlocks import ExternalInterlockRule
+
+    config = _config(tmp_path, _profile(tmp_path / 'workflow.json'))
+    server, manager = build_server(config, port=0, announce=False)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    managed = manager.get('sim-remote')
+    managed.external_interlocks.activate([
+        ExternalInterlockRule('gate', 'test-gate', 'Permissive', 'equals', 'bool',
+                              'both', 10, expected=True)
+    ], phase='runtime', latch_runtime=True)
+    events = managed.event_broker.subscribe()
+    client = NHRServiceClient('http://%s:%s' % server.server_address)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            # Same facade lock held by connect/close during physical preflight.
+            # HTTP receipt and atomic rule evaluation must complete while held.
+            with managed.instrument._lock:
+                def publish():
+                    first = client.submit_external_snapshot('sim-remote', 'test-gate',
+                        sequence=1, timestamp_utc=datetime.now(timezone.utc).isoformat(),
+                        health='ok', signals={'Permissive': not unsafe_first}, timeout_s=1)
+                    second = client.submit_external_snapshot('sim-remote', 'test-gate',
+                        sequence=2, timestamp_utc=datetime.now(timezone.utc).isoformat(),
+                        health='ok', signals={'Permissive': True}, timeout_s=1)
+                    return first, second
+                first, second = executor.submit(publish).result(timeout=3)
+                assert (first['sequence'], second['sequence']) == (1, 2)
+                signal = managed.external_interlocks.signals()[0]
+                assert signal.safe is not unsafe_first
+                if unsafe_first:
+                    assert signal.value is False
+                    assert signal.source_sequence == 1
+            # Notification retains the ordinary event payload after lock release.
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                event = events.get(timeout=max(0.01, deadline - time.monotonic()))
+                if event.event == 'interlock':
+                    assert event.data['instrument_id'] == 'sim-remote'
+                    assert event.data['results'][1]['safe'] is not unsafe_first
+                    break
+            else:
+                pytest.fail('Deferred interlock notification not delivered')
+    finally:
+        managed.event_broker.unsubscribe(events)
+        server.shutdown()
+        thread.join(2)
+        manager.close()
+        server.server_close()

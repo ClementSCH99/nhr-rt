@@ -275,3 +275,10 @@ remove the principal demonstrated drift. Wait versus dynamic-profile sampling
 and counter aggregation retain their distinct timing/reset contracts; they are
 not replaced by a generic framework. No public or hardware-only function was
 deleted from reference counts alone.
+
+
+External snapshot acknowledgement does not wait for the facade/COM lock.
+Validation and fault latching complete before the receipt; observer notification
+is submitted to the existing bounded runtime publisher, with the same interlock
+payload builder used by periodic events and the read-only endpoint. Coalescing
+observer notifications does not erase latched safety observations.

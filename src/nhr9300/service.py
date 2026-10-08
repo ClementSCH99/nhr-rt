@@ -51,6 +51,7 @@ from .workflow_registry import WorkflowRegistry
 from .workflow_runs import WorkflowRunController
 
 LOGGER = logging.getLogger(__name__)
+_EXTERNAL_SNAPSHOT_UPDATED = object()
 MAX_JSON_BODY_BYTES = 256 * 1024
 SERVICE_SHUTDOWN_ACKNOWLEDGEMENT = "CONTROLLED_SERVICE_SHUTDOWN"
 SERVICE_CONTRACTS = {
@@ -476,19 +477,15 @@ class InstrumentManager:
         broker = managed.event_broker
         if broker is None:
             return
+        if sample is _EXTERNAL_SNAPSHOT_UPDATED:
+            broker.publish("interlock", InstrumentManager._interlock_payload(managed))
+            return
         if sample is not None:
             broker.publish("measurement", to_jsonable(sample.measurement))
         if managed.workflow_controller is not None:
             broker.publish("workflow", managed.workflow_controller.runtime_snapshot())
         safety = managed.instrument.observability_state()
-        broker.publish(
-            "interlock",
-            {
-                "instrument_id": managed.instrument.instrument_id,
-                "external_sources": managed.external_interlocks.status(),
-                "results": safety["interlocks"],
-            },
-        )
+        broker.publish("interlock", InstrumentManager._interlock_payload(managed, safety))
         broker.publish(
             "limit",
             InstrumentManager._power_limit_snapshot(
@@ -663,14 +660,20 @@ class InstrumentManager:
             "alerts": self._alerts(managed, safety),
         }
 
-    def interlock_snapshot(self, instrument_id: str) -> dict[str, Any]:
-        managed = self.get(instrument_id)
-        safety = managed.instrument.observability_state()
+    @staticmethod
+    def _interlock_payload(
+        managed: ManagedInstrument, safety: Mapping[str, Any] | None = None
+    ) -> dict[str, Any]:
+        if safety is None:
+            safety = managed.instrument.observability_state()
         return {
-            "instrument_id": instrument_id,
+            "instrument_id": managed.instrument.instrument_id,
             "external_sources": managed.external_interlocks.status(),
             "results": safety["interlocks"],
         }
+
+    def interlock_snapshot(self, instrument_id: str) -> dict[str, Any]:
+        return self._interlock_payload(self.get(instrument_id))
 
     def submit_external_snapshot(
         self, instrument_id: str, source_id: str, body: Mapping[str, Any]
@@ -678,10 +681,10 @@ class InstrumentManager:
         managed = self.get(instrument_id)
         managed.require_open()
         snapshot = managed.external_interlocks.submit(source_id, body)
-        if managed.event_broker is not None:
-            managed.event_broker.publish(
-                "interlock", self.interlock_snapshot(instrument_id)
-            )
+        if managed.event_publisher is not None:
+            # Acknowledge accepted input independently of the facade/COM lock.
+            # Rule evaluation and fault latching already happened in submit().
+            managed.event_publisher.submit(_EXTERNAL_SNAPSHOT_UPDATED)
         return snapshot
 
     def get(self, instrument_id: str) -> ManagedInstrument:
