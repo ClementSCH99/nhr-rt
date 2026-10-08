@@ -1585,9 +1585,10 @@ merge is implied.
   record.
 - Primitive compatibility control is a migration flag, not access control.
 - The localhost service and monitor have no network authentication boundary.
-- Supervised NHR/BMS runs have shown M6 SoP setpoint reductions, but the
-  physical 1 Hz response time, rapid-fall tracking and full M7 release gates
-  are not yet qualified. See the exact run evidence in `VALIDATION.md`.
+- The October 8 candidate campaign is accepted within its defined scopes.
+  General physical 1 Hz response, rapid-fall tracking and maximum-duration
+  performance remain unqualified; release publication is still pending. See
+  the [audit closeout](V0_3_0_AUDIT_CLOSEOUT.md) and `VALIDATION.md`.
 
 Use [Architecture and design](ARCHITECTURE.md) for ownership and rationale,
 [Validation status and plan](VALIDATION.md) for evidence boundaries and future
@@ -1617,3 +1618,10 @@ proof that electrical output has stopped. No physical driver-loss campaign was
 executed during these corrections.
 
 For resolution/test evidence, see [Audit corrections](V0_3_0_AUDIT_CORRECTIONS.md).
+
+
+The October 8 follow-up also decouples snapshot acknowledgement from the
+facade/COM lock; validation and fault latching complete synchronously before
+receipt. The candidate `eb824d7` passed 279 software tests (2 hardware skips)
+and the scoped nine-run physical campaign. Preserve the retained limitations
+in the [closeout](V0_3_0_AUDIT_CLOSEOUT.md) when interpreting those results.

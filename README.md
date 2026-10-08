@@ -17,6 +17,9 @@ The active documentation has three entry points:
 3. [Validation status and plan](docs/VALIDATION.md) — what has been tested,
    what remains unverified, the future validation gates and the evidence index.
 
+The v0.3.0 candidate audit is [closed](docs/V0_3_0_AUDIT_CLOSEOUT.md);
+cleanup and evidence retention are recorded in the [archive index](archives/README.md).
+Release preparation and publication remain separate steps.
 Historical validation evidence is kept under [archives](archives/README.md).
 Files under `examples/` are learning templates only: their identities, limits,
 timeouts and approval flags are not approved for physical use.
@@ -92,8 +95,12 @@ the output is off.
 
 ```powershell
 .\.venv32\Scripts\python.exe -m pytest -q -p no:cacheprovider `
-  --basetemp="$env:TEMP\nhr-rt-tests"
+  --basetemp=".codex_tmp\pytest"
 ```
+
+Keep generated test files in `.codex_tmp/` and remove them after testing.
+If OneDrive prevents test writes, use a dedicated subdirectory under
+`C:\.codex-playground` with the required filesystem access.
 
 See [validation status and plan](docs/VALIDATION.md) before interpreting a pass
 as software, simulator or physical evidence.

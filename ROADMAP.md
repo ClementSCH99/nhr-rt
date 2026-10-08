@@ -4,7 +4,7 @@
 
 **Current release:** v0.2.0
 
-**Current phase:** audit and minimum physical acceptance closed on dev; M7 cleanup/release preparation; M6.5 excluded
+**Current phase:** audit and minimum physical acceptance closed on dev; cleanup/evidence retention, then release preparation; M6.5 excluded
 
 **Target release:** v0.3.0
 
@@ -29,8 +29,9 @@ acceptance remains limited to the documented configurations/campaigns below.
 M6 is implemented on `main` at `a3a0aa1` and passed the 32-bit software suite
 (238 passed, 2 hardware-gated skips). Supervised CAN/BMS and NHR runs show SoP
 power-ceiling changes and a BMS-triggered normal termination; their exact scope
-and limitations are indexed in [VALIDATION.md](docs/VALIDATION.md). Full M7
-integrated release qualification remains a separate gate.
+and limitations are indexed in [VALIDATION.md](docs/VALIDATION.md). This paragraph records the earlier M6 baseline. The October 8 audit and minimum
+physical acceptance supersede its outstanding test work; final release checks
+and publication remain separate gates.
 
 ## Product direction
 

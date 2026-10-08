@@ -480,6 +480,8 @@ New tests cover injected evidence failures, uncertain energized state, SoP
 disable deadlines, shutdown admission, source latching, numeric/Boolean gates,
 immutable bytes, local HTTP admission, acquisition progress, CSV transitions,
 observer cancellation, streamed memory use and a fenced backend worker.
-They are software evidence; hardware tests remain disabled. Driver/watchdog
-loss qualification and final review of affected physical response scenarios
-remain explicit release evidence items. No publication or main merge occurred.
+These October 6 results are software evidence; hardware tests remained disabled.
+The October 8 campaign subsequently closed the minimum physical scenarios
+within the scopes listed in the [audit closeout](V0_3_0_AUDIT_CLOSEOUT.md).
+General driver-loss/physical timing guarantees remain outside that acceptance.
+No publication or main merge occurred.
