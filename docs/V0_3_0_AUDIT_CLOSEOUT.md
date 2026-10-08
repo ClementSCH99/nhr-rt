@@ -75,3 +75,13 @@ Ces réserves définissent les limites à publier. Elles ne constituent pas de n
 4. **Intégrer et publier.** Intégration contrôlée de dev vers main, sans perdre les modifications documentaires préexistantes de main ; vérification du candidat final, version 0.3.0, tag/push/release sous autorisation de publication.
 
 À cette clôture, la version package reste 0.2.0 ; aucune fusion, aucun tag, aucun push ni aucune publication n'ont été effectués. Le cleanup et la publication sont les prochaines étapes, séparées de cette décision d'audit.
+
+
+## Suivi — cleanup et archivage du 8 octobre
+
+Le [cleanup documentaire et l’archivage local](V0_3_0_CLEANUP.md) sont terminés.
+L’[archive vérifiée](../archives/v030-audit-validation-20261008/README.md) conserve
+les preuves originales, leurs réserves, les captures CAN et le code exact
+`eb824d7`. Aucun comportement logiciel accepté physiquement n’a changé.
+La préparation de release, les vérifications finales et la publication restent
+les prochaines étapes.

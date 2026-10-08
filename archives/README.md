@@ -7,6 +7,22 @@ The refactor acceptance archive is published with the
 [v0.2.0 release](https://github.com/ClementSCH99/nhr-rt/releases/tag/v0.2.0).
 The tracked checksum file allows verification after download.
 
+## v0.3.0 audit and physical acceptance — 2026-10-08
+
+[Local verified archive](v030-audit-validation-20261008/README.md):
+`v030-audit-validation-20261008.zip`, 19,468,465 bytes, 774 payload files.
+It retains the nine accepted physical runs on candidate `eb824d7`, watchdog
+recovery, explanatory diagnostic attempts, approved inputs, nine CAN captures,
+hash-matched decoding inputs, code snapshot and audit/closeout documentation.
+Originals remain in place. This archive has not been published; its ZIP is
+ignored by Git and must accompany the tracked inventory as a separate asset.
+
+SHA-256: `7bfbed485e5d4ee871807058215b858291b21979a0caa8a625a0306375b2dc0f`.
+The [inventory](v030-audit-validation-20261008/manifest.json) preserves member
+hashes/paths and the [verification](v030-audit-validation-20261008/verification.json)
+records independent extraction. Earlier archive/retention rules below describe
+their historical campaigns, not deletion of this campaign's original evidence.
+
 ## Expansion Phase 2 — 2026-08-25 to 2026-08-27
 
 The tracked directory

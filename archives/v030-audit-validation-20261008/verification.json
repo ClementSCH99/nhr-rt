@@ -1,0 +1,21 @@
+{
+  "archive": "v030-audit-validation-20261008.zip",
+  "sha256": "7bfbed485e5d4ee871807058215b858291b21979a0caa8a625a0306375b2dc0f",
+  "size_bytes": 19468465,
+  "verified_at_utc": "2026-10-08T16:29:48.256379+00:00",
+  "payload_files_verified": 774,
+  "uncompressed_payload_bytes": 282425074,
+  "accepted_runs": 9,
+  "can_captures": 9,
+  "checks": [
+    "ZIP CRC",
+    "fresh extraction",
+    "all member sizes and SHA-256",
+    "internal/external index equality",
+    "candidate-source ZIP commit identity and CRC",
+    "nominal prior observed CAN hashes"
+  ],
+  "errors": [],
+  "originals_deleted": false,
+  "published": false
+}

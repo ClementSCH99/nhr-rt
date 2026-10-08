@@ -22,8 +22,9 @@ remains `interrupted`, with independent CAN/operator acceptance and no final
 hardware verification persisted by the service.
 
 M1–M6 feature scope, deep audit and minimum physical acceptance are closed;
-M6.5 remains excluded. M7 cleanup, release documentation, final installed
-package/UI checks, integration and publication remain open. Synthetic input
+M6.5 remains excluded. [Cleanup and local evidence archiving](V0_3_0_CLEANUP.md)
+are complete. M7 release documentation, final installed package/UI checks,
+integration and publication remain open. Synthetic input
 scope, COM interruption limits, unqualified thermal channel and electrical
 timing/maximum-duration limits remain explicit in the closeout. Historical
 entries below retain their original baseline and must not override this status.
@@ -485,3 +486,13 @@ The October 8 campaign subsequently closed the minimum physical scenarios
 within the scopes listed in the [audit closeout](V0_3_0_AUDIT_CLOSEOUT.md).
 General driver-loss/physical timing guarantees remain outside that acceptance.
 No publication or main merge occurred.
+
+
+## October 8 cleanup and archive
+
+The [cleanup record](V0_3_0_CLEANUP.md) preserves the physically accepted code
+while reconciling documentation and temporary-file organization. The
+[verified archive](../archives/v030-audit-validation-20261008/README.md) retains
+the campaign and independent CAN evidence; all 774 extracted payload hashes
+and sizes match. Original evidence remains unchanged. Archive publication is
+still pending as a release asset; the ZIP is ignored by Git.

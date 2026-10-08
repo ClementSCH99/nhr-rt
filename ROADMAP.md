@@ -4,7 +4,7 @@
 
 **Current release:** v0.2.0
 
-**Current phase:** audit and minimum physical acceptance closed on dev; cleanup/evidence retention, then release preparation; M6.5 excluded
+**Current phase:** audit, minimum physical acceptance and cleanup/evidence archiving completed on dev; release preparation; M6.5 excluded
 
 **Target release:** v0.3.0
 
@@ -12,8 +12,8 @@ The October 8 [audit closeout](docs/V0_3_0_AUDIT_CLOSEOUT.md) records the
 accepted candidate `dev` / `eb824d7`, 279 passing software tests (2 hardware
 skips, 41 audit regression cases), and nine scoped physical acceptances.
 F01–F18 have corrections/dispositions and retained limitations. Stable `main`
-remains at `bac14f7`; this is not a published release. M7 audit and minimum
-acceptance are closed; cleanup, final release checks and publication remain.
+remains at `bac14f7`; this is not a published release. M7 audit, minimum acceptance and [cleanup/evidence archiving](docs/V0_3_0_CLEANUP.md)
+are complete; final release checks and publication remain.
 The October 5 [readiness comparison](docs/V0_3_0_READINESS_REVIEW.md) is the
 historical pre-audit assessment.
 
