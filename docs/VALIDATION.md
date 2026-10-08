@@ -5,7 +5,30 @@ historical evidence. A result applies only to the exact software revision,
 instrument, DUT, profile and conditions named by its evidence. `PASS` in one
 row never authorizes another physical run.
 
-## Current status — 2026-10-05
+## Current status — 2026-10-08
+
+The [audit closeout](V0_3_0_AUDIT_CLOSEOUT.md) closes F01–F18 within the
+documented release scope. The candidate is `dev` at `eb824d7`, not stable
+`main` (`bac14f7`). Final software revalidation: **279 passed, 2 hardware-gated
+skips in 156.73 s**, including **41 audit regression cases**; syntax and diff
+checks passed. No physical connection was made during this review.
+
+All nine minimum physical runs on NHR 79503 / Module P32B613 are accepted for
+their defined scopes. Local reviews and unchanged originals are retained in
+`approved/v030-validation/ACCEPTANCE.md` and `evidence/`; the closeout lists
+every run and the [rechecked integrity snapshot](audits/V0_3_0_CLOSEOUT_EVIDENCE.json).
+Eight finalized runs contain 52 matching manifest entries. Watchdog recovery
+remains `interrupted`, with independent CAN/operator acceptance and no final
+hardware verification persisted by the service.
+
+M1–M6 feature scope, deep audit and minimum physical acceptance are closed;
+M6.5 remains excluded. M7 cleanup, release documentation, final installed
+package/UI checks, integration and publication remain open. Synthetic input
+scope, COM interruption limits, unqualified thermal channel and electrical
+timing/maximum-duration limits remain explicit in the closeout. Historical
+entries below retain their original baseline and must not override this status.
+
+## Historical status — 2026-10-05
 
 The [v0.3.0 readiness comparison](V0_3_0_READINESS_REVIEW.md) maps M1–M6 to
 the implementation and tests, records additional checked physical evidence,

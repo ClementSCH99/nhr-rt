@@ -1,18 +1,21 @@
 # NHR Remote Testing roadmap
 
-**Last updated:** October 5, 2026
+**Last updated:** October 8, 2026
 
 **Current release:** v0.2.0
 
-**Current phase:** M1–M6 implemented; M7 evidence consolidation and audit preparation; M6.5 excluded
+**Current phase:** audit and minimum physical acceptance closed on dev; M7 cleanup/release preparation; M6.5 excluded
 
 **Target release:** v0.3.0
 
-The October 5 [roadmap/code/evidence comparison](docs/V0_3_0_READINESS_REVIEW.md)
-records the current 238-pass software baseline, additional physical evidence,
-delivered extensions and the remaining audit/release work. The operator accepts
-the implemented features for the current bench need. M7 has substantial reused
-acceptance inputs but is not yet closed as a release gate.
+The October 8 [audit closeout](docs/V0_3_0_AUDIT_CLOSEOUT.md) records the
+accepted candidate `dev` / `eb824d7`, 279 passing software tests (2 hardware
+skips, 41 audit regression cases), and nine scoped physical acceptances.
+F01–F18 have corrections/dispositions and retained limitations. Stable `main`
+remains at `bac14f7`; this is not a published release. M7 audit and minimum
+acceptance are closed; cleanup, final release checks and publication remain.
+The October 5 [readiness comparison](docs/V0_3_0_READINESS_REVIEW.md) is the
+historical pre-audit assessment.
 
 ## Operator consolidation before M6
 

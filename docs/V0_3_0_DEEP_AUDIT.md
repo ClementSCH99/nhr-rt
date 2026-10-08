@@ -1,5 +1,7 @@
 # NHR-RT v0.3.0 deep audit
 
+**Historical baseline:** this report preserves the October 5 assessment. Current disposition: [audit closed on October 8](V0_3_0_AUDIT_CLOSEOUT.md), candidate `dev` / `eb824d7`.
+
 **Audit date:** October 5, 2026  
 **Production baseline:** `main`, `bac14f76d305bd91a9e0d693b6a246bd5120ea1a`  
 **Disposition:** corrections required before release; no production or test source changed during this audit.  

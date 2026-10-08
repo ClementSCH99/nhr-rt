@@ -13,9 +13,7 @@ are cleanup candidates, not a nineteenth numbered defect.
 | 5: blocked worker and evidence follow-up | F06; F01/F10 follow-up | Backend calls have a configurable finite wait (default 10 s); timeout fences further non-stop operations and stale queued writes. Stop/close remain queued on the owner thread; closing a hung worker returns an explicit unverified error. No auto-reconnect after fencing. Initial execution persistence failure releases the reservation; arm deadline stop precedes evidence callbacks. 64 instrument/lease/audit tests then all 39 audit regressions passed. Physical interruption of an already-running COM call remains outside the software guarantee and depends on independent hardware protection/procedure. |
 | 6: shared lifecycle and final validation | Duplication review; all findings | Standalone CLI delegates to the same runtime executor; service-only restrictions remain. Removed 126 net lines from execution.py and documented the changed contracts. Final suite: **277 passed, 2 skipped in 149.39 s**, including 39 added regression cases. The earlier full run had one known Windows oversized-body socket abort; that case passed three isolated retries and the complete final run. Wheel build/import, monitor assets, validation module and all seven entry points verified. |
 
-All F01–F18 have a software correction/disposition. F06 does **not** establish driver-independent physical output-off; supervised watchdog/driver-loss qualification remains a release evidence item. The final wheel check retained metadata version 0.2.0: no version publication was performed., followed by duplication cleanup where it
-reduces demonstrated drift. Physical qualification remains separate from these
-software tests; no release or stable-checkout merge is performed by a batch commit.
+All F01–F18 have a software correction/disposition. F06 does **not** establish driver-independent physical output-off; supervised watchdog/driver-loss qualification remains a release evidence item. The final wheel check retained metadata version 0.2.0: no version publication was performed. Physical qualification remains separate from these software tests; no release or stable-checkout merge is performed by a batch commit.
 
 ## Commits and review boundary
 
@@ -72,3 +70,15 @@ Final complete software suite for this follow-up: **279 passed, 2 skipped in 162
 The first full check exposed the interlock-event type/order compatibility issue
 (278 passed, one failed); it was repaired before the complete final run.
 The two added lock/receipt cases bring the audit regression file to 41 cases.
+
+
+## October 8 audit closeout
+
+The [final closeout](V0_3_0_AUDIT_CLOSEOUT.md) supersedes the earlier remaining
+physical-evidence worklist for the accepted release scope. Candidate `eb824d7`
+passed final revalidation: **279 passed, 2 skipped in 156.73 s**, with 41 audit
+regression cases. Nine physical runs and their defined reserves are accepted;
+copied evidence, frozen inputs and 52 finalized manifest entries were rehashed
+without discrepancies. Watchdog recovery remains interrupted and is accepted
+through independent CAN/operator evidence. Audit closed; cleanup, final release
+package/UI checks, integration and publication remain separate next steps.

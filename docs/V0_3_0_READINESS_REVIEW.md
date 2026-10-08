@@ -1,5 +1,7 @@
 # v0.3.0 roadmap comparison and closeout worklist
 
+**Historical baseline:** this report preserves the October 5 assessment. Current disposition: [audit closed on October 8](V0_3_0_AUDIT_CLOSEOUT.md), candidate `dev` / `eb824d7`.
+
 **Review date:** October 5, 2026  
 **Code baseline:** `main`, `bac14f76d305bd91a9e0d693b6a246bd5120ea1a`  
 **Scope:** first-stage roadmap/code/evidence comparison. The deep code audit,

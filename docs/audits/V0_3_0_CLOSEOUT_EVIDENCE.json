@@ -1,0 +1,116 @@
+{
+  "candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+  "reviews": [
+    {
+      "folder": "20261008T150334_332815Z_nominal",
+      "run_id": "8a30f2d2-0a52-4628-b8ec-65e009b8229c",
+      "candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+      "disposition": "PASS_FOR_DEFINED_NOMINAL_SCOPE_WITH_DOCUMENTED_RESERVES",
+      "frozen_inputs_verified": 27,
+      "copied_hashes_verified": 21,
+      "manifest_entries_verified": 13,
+      "review_sha256": "e7f053df70a77d456bf2b28f34e31f63fd826e483564be4e5e1090d8fd60c23e"
+    },
+    {
+      "folder": "20261008T152158_817501Z_stop",
+      "run_id": "efa19bb1-dadf-43ca-ad08-54c65d8852b7",
+      "candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+      "disposition": "PASS_FOR_COOPERATIVE_STOP_SCOPE",
+      "frozen_inputs_verified": 27,
+      "copied_hashes_verified": 12,
+      "manifest_entries_verified": 5,
+      "review_sha256": "1f9b1cbd0a9ad109a35a907c242ce122c47d4f36f4cffc8ead59dc8768a28d3c"
+    },
+    {
+      "folder": "20261008T152607_339586Z_interlock",
+      "run_id": "7f0c2eb9-2e1f-4f07-90ed-b51b250fc620",
+      "candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+      "disposition": "PASS_FOR_DEFINED_EXTERNAL_INTERLOCK_SCOPE",
+      "frozen_inputs_verified": 27,
+      "copied_hashes_verified": 12,
+      "manifest_entries_verified": 5,
+      "review_sha256": "a0c874f2cf7d577a18dd95a8e6689b50cff5deed63b18debfaa5f8eef7d0d69c"
+    },
+    {
+      "folder": "20261008T152923_787764Z_source-loss",
+      "run_id": "ff163369-ddf8-4ebb-ac03-a9960570c375",
+      "candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+      "disposition": "PASS_FOR_DEFINED_SYNTHETIC_SOURCE_LOSS_SCOPE",
+      "frozen_inputs_verified": 27,
+      "copied_hashes_verified": 12,
+      "manifest_entries_verified": 5,
+      "review_sha256": "2309f3ed14449596799a16bd56ca51174e8b6d4df5f5e183cdd01c3675d644fa"
+    },
+    {
+      "folder": "20261008T153308_898853Z_low-charge",
+      "run_id": "3fcd33e8-f631-4a53-bf74-4eaba14580c9",
+      "candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+      "disposition": "PASS_FOR_LOW_CHARGE_TERMINAL_REST_SCOPE",
+      "frozen_inputs_verified": 27,
+      "copied_hashes_verified": 13,
+      "manifest_entries_verified": 6,
+      "review_sha256": "1af42f6bdddc6c04131d147cc0b09ddb27763e1b30a8a00a633a78a24ef8e405"
+    },
+    {
+      "folder": "20261008T153737_720360Z_low-discharge",
+      "run_id": "4e949f7a-edbc-4501-a915-631385cc3527",
+      "candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+      "disposition": "PASS_FOR_LOW_DISCHARGE_TERMINAL_REST_SCOPE",
+      "frozen_inputs_verified": 27,
+      "copied_hashes_verified": 13,
+      "manifest_entries_verified": 6,
+      "review_sha256": "3469a33d54c8d339fb248c6e2bb20c5e474eb3933b2b49617f3f1ea2eb7bc0a1"
+    },
+    {
+      "folder": "20261008T154045_861645Z_zero",
+      "run_id": "b3448052-5b3d-478a-9808-cca06af0cc03",
+      "candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+      "disposition": "PASS_FOR_ZERO_DISCHARGE_SOP_TERMINAL_REST_SCOPE",
+      "frozen_inputs_verified": 27,
+      "copied_hashes_verified": 13,
+      "manifest_entries_verified": 6,
+      "review_sha256": "44479a5a3fff8dc5aa5f93a87c6f9f19a58a8bbd2de849cbd61790c71acfcfb9"
+    },
+    {
+      "folder": "20261008T154431_358922Z_stale",
+      "run_id": "a3b397ae-e378-4a83-9d35-9be7fd787589",
+      "candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+      "disposition": "PASS_FOR_STALE_DISCHARGE_SOP_TERMINAL_REST_SCOPE",
+      "frozen_inputs_verified": 27,
+      "copied_hashes_verified": 13,
+      "manifest_entries_verified": 6,
+      "review_sha256": "0ac60689b059019ad3241ed33cf1639d7d95d58a6fdc864b732b061fdc527ea7"
+    },
+    {
+      "folder": "20261008T154832_761289Z_watchdog",
+      "run_id": "92278e75-052c-4060-b8a9-ea2049715e8d",
+      "candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+      "disposition": "PASS_FOR_SERVICE_LOSS_WATCHDOG_AND_NO_AUTOMATIC_RESUME_SCOPE",
+      "frozen_inputs_verified": 27,
+      "copied_hashes_verified": 4,
+      "manifest_entries_verified": 0,
+      "review_sha256": "10a99448085d5053e20617205a88c530807db55503792b7d9dbc609fec3da6c9"
+    },
+    {
+      "folder": "20261008T155909_587241Z_watchdog-recovery",
+      "run_id": "92278e75-052c-4060-b8a9-ea2049715e8d",
+      "candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+      "disposition": "PASS_FOR_SERVICE_LOSS_WATCHDOG_AND_NO_AUTOMATIC_RESUME_SCOPE",
+      "frozen_inputs_verified": 27,
+      "copied_hashes_verified": 3,
+      "manifest_entries_verified": 0,
+      "review_sha256": "a3104109a0246a6316698c0a7b29d7d49a431118c897e7bd2ca1532c89c6ba2a"
+    }
+  ],
+  "errors": [],
+  "checked_at_utc": "2026-10-08T16:12:49.604405+00:00",
+  "method": "Rehash frozen approved input lists and run/preflight copy lists; check finalized run manifest size/SHA-256 against copied files; retain recovery as interrupted. Counts include duplicate files across reviews.",
+  "source_root": "C:\\Users\\ClémentSchaeffer\\OneDrive - Taiga Motors inc\\Bureau\\nhr-rt\\approved\\v030-validation\\evidence",
+  "software_validation": {
+    "passed": 279,
+    "skipped": 2,
+    "duration_s": 156.73,
+    "audit_regression_cases": 41,
+    "hardware_opt_in": false
+  }
+}
