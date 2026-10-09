@@ -1044,8 +1044,8 @@ workflows and real misunderstandings rather than an idealized procedure.
 
 ## 14. Reference contracts
 
-- [Repository overview](../../README.md)
-- [Architecture, safety and service authority](../../docs/ARCHITECTURE.md)
-- [Workflow, client and monitor operation](../../docs/HOW_TO_OPERATE_NHR_RT.md)
-- [Existing validation record](../../docs/VALIDATION.md)
-- [Future validation plan](../../docs/VALIDATION.md#planned-validation)
+- [Repository overview](../../../README.md)
+- [Architecture, safety and service authority](../../../docs/ARCHITECTURE.md)
+- [Workflow, client and monitor operation](../../../docs/HOW_TO_OPERATE_NHR_RT.md)
+- [Existing validation record](../../../docs/VALIDATION.md)
+- [Future validation plan](../../../docs/VALIDATION.md#planned-validation)

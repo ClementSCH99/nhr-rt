@@ -5,33 +5,34 @@ historical evidence. A result applies only to the exact software revision,
 instrument, DUT, profile and conditions named by its evidence. `PASS` in one
 row never authorizes another physical run.
 
-## Current status — 2026-10-08
+## Current status — 2026-10-09
 
-The [audit closeout](V0_3_0_AUDIT_CLOSEOUT.md) closes F01–F18 within the
-documented release scope. The candidate is `dev` at `eb824d7`, not stable
-`main` (`bac14f7`). Final software revalidation: **279 passed, 2 hardware-gated
-skips in 156.73 s**, including **41 audit regression cases**; syntax and diff
-checks passed. No physical connection was made during this review.
+The [audit closeout](../archives/audit/v0.3.0/V0_3_0_AUDIT_CLOSEOUT.md) closes F01–F18 within the
+documented release scope. The physically accepted code is `eb824d7`; package
+0.3.0 is prepared on `dev`, while stable `main` stays at `bac14f7`. Final package
+software suite: **279 passed, 2 hardware-gated skips in 192.00 s**, including
+**41 audit regression cases**; syntax and diff checks passed. No physical
+connection was made during package preparation.
 
 All nine minimum physical runs on NHR 79503 / Module P32B613 are accepted for
 their defined scopes. Local reviews and unchanged originals are retained in
 `approved/v030-validation/ACCEPTANCE.md` and `evidence/`; the closeout lists
-every run and the [rechecked integrity snapshot](audits/V0_3_0_CLOSEOUT_EVIDENCE.json).
+every run and the [rechecked integrity snapshot](../archives/audit/v0.3.0/evidence/V0_3_0_CLOSEOUT_EVIDENCE.json).
 Eight finalized runs contain 52 matching manifest entries. Watchdog recovery
 remains `interrupted`, with independent CAN/operator acceptance and no final
 hardware verification persisted by the service.
 
 M1–M6 feature scope, deep audit and minimum physical acceptance are closed;
-M6.5 remains excluded. [Cleanup and local evidence archiving](V0_3_0_CLEANUP.md)
-are complete. M7 release documentation, final installed package/UI checks,
-integration and publication remain open. Synthetic input
+M6.5 remains excluded. [Cleanup and local evidence archiving](../archives/audit/v0.3.0/V0_3_0_CLEANUP.md)
+are complete. Release notes, package installation and Monitor UI checks are
+complete; integration and publication remain open. Synthetic input
 scope, COM interruption limits, unqualified thermal channel and electrical
 timing/maximum-duration limits remain explicit in the closeout. Historical
 entries below retain their original baseline and must not override this status.
 
 ## Historical status — 2026-10-05
 
-The [v0.3.0 readiness comparison](V0_3_0_READINESS_REVIEW.md) maps M1–M6 to
+The [v0.3.0 readiness comparison](../archives/audit/v0.3.0/V0_3_0_READINESS_REVIEW.md) maps M1–M6 to
 the implementation and tests, records additional checked physical evidence,
 and separates residual M7 scope from the upcoming code audit. The complete
 32-bit suite was rerun on October 5: **238 passed, 2 hardware-gated skips**.
@@ -110,7 +111,7 @@ hardware, or completion of the M7 integrated release protocol.
 Review of retained local reports found physical evidence missing from the
 October 2 index. The detailed profiles/digests, manifest hashes, scope and
 remaining M7 dispositions are in the
-[readiness comparison](V0_3_0_READINESS_REVIEW.md#new-physical-evidence-missing-from-the-living-index).
+[readiness comparison](../archives/audit/v0.3.0/V0_3_0_READINESS_REVIEW.md#new-physical-evidence-missing-from-the-living-index).
 
 - `99662861-3026-470b-8c6f-383d81a98e78` (September 18): a BMS
   `MinCellVolt = 2.7490234375 V` trip latched the external interlock, requested
@@ -285,7 +286,7 @@ physical anomaly.
 This acceptance does not cover discharge, another DUT or profile, unattended
 operation, external CAN/BMS fail-closed interlocks, dynamic SoP limiting or a
 general product release. The closeout archive is indexed in
-`archives/phase2-physical-validation-20260825/README.md`. Raw generated runs and
+`archives/validation/2026-08-25-phase2/README.md`. Raw generated runs and
 local approved profiles were deliberately removed after the Markdown evidence
 was archived.
 
@@ -473,7 +474,7 @@ publish.
 
 ## Audit corrections on dev — 2026-10-06
 
-See [the correction ledger](V0_3_0_AUDIT_CORRECTIONS.md) for F01–F18, commit
+See [the correction ledger](../archives/audit/v0.3.0/V0_3_0_AUDIT_CORRECTIONS.md) for F01–F18, commit
 batches and regression results. The stable `main` checkout and approved local
 bench profiles were not changed. M6.5 remains outside Expansion Phase 2.
 
@@ -483,16 +484,31 @@ immutable bytes, local HTTP admission, acquisition progress, CSV transitions,
 observer cancellation, streamed memory use and a fenced backend worker.
 These October 6 results are software evidence; hardware tests remained disabled.
 The October 8 campaign subsequently closed the minimum physical scenarios
-within the scopes listed in the [audit closeout](V0_3_0_AUDIT_CLOSEOUT.md).
+within the scopes listed in the [audit closeout](../archives/audit/v0.3.0/V0_3_0_AUDIT_CLOSEOUT.md).
 General driver-loss/physical timing guarantees remain outside that acceptance.
 No publication or main merge occurred.
 
 
 ## October 8 cleanup and archive
 
-The [cleanup record](V0_3_0_CLEANUP.md) preserves the physically accepted code
+The [cleanup record](../archives/audit/v0.3.0/V0_3_0_CLEANUP.md) preserves the physically accepted code
 while reconciling documentation and temporary-file organization. The
-[verified archive](../archives/v030-audit-validation-20261008/README.md) retains
+[verified archive](../archives/validation/2026-10-08-v030/README.md) retains
 the campaign and independent CAN evidence; all 774 extracted payload hashes
 and sizes match. Original evidence remains unchanged. Archive publication is
 still pending as a release asset; the ZIP is ignored by Git.
+
+
+## Package preparation — 2026-10-09
+
+Audit records are archived under `archives/audit/v0.3.0/`; evidence is indexed
+by validation session under `archives/validation/`. The October 8 ZIP retains
+its original SHA-256 after relocation. Version metadata and service banner
+are prepared as 0.3.0; this is not a publication. See [release notes](../CHANGELOG.md)
+and the [package validation session](../archives/validation/2026-10-09-package/README.md).
+
+The final wheel was installed and smoke-tested in isolated 32/64-bit venvs,
+with all seven CLI help entry points, packaged assets, simulated service HTTP
+and Monitor HTTP passing. Edge visual fixtures passed and screenshots were
+inspected. The [package session](../archives/validation/2026-10-09-package/README.md)
+retains artifact hashes and QA evidence. No physical IVI/CAN connection occurred.

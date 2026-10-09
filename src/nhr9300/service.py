@@ -771,7 +771,7 @@ class InstrumentManager:
 
 class NHRRequestHandler(BaseHTTPRequestHandler):
     manager: InstrumentManager
-    server_version = "NHR9300Service/0.2"
+    server_version = "NHR9300Service/0.3.0"
     stream_keepalive_interval_s = 10.0
     runtime_event_poll_interval_s = 0.25
 

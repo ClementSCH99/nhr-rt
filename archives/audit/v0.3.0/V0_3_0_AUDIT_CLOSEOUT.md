@@ -47,7 +47,7 @@ Preuves locales : `nhr-rt/approved/v030-validation/`, en particulier `ACCEPTANCE
 
 La récupération watchdog est une seconde revue du même run, pas un dixième run. Les essais nominaux antérieurs à la correction et les tentatives de récupération incomplètes restent historiques ; ils ne sont pas utilisés pour remplacer les neuf acceptations ci-dessus.
 
-La revue finale a recalculé les SHA-256 des copies run/preflight et des inputs couverts par les approbations figées : **aucune divergence**. Les huit runs finalisés totalisent **52 entrées de manifeste** vérifiées en taille et hash. Les dix dossiers de revue (neuf runs plus récupération) totalisent 116 hashes de copies et 270 vérifications d'inputs ; ces totaux incluent des fichiers répétés, pas autant de fichiers uniques. Résultats et hashes des revues : [contrôle d'intégrité](audits/V0_3_0_CLOSEOUT_EVIDENCE.json).
+La revue finale a recalculé les SHA-256 des copies run/preflight et des inputs couverts par les approbations figées : **aucune divergence**. Les huit runs finalisés totalisent **52 entrées de manifeste** vérifiées en taille et hash. Les dix dossiers de revue (neuf runs plus récupération) totalisent 116 hashes de copies et 270 vérifications d'inputs ; ces totaux incluent des fichiers répétés, pas autant de fichiers uniques. Résultats et hashes des revues : [contrôle d'intégrité](evidence/V0_3_0_CLOSEOUT_EVIDENCE.json).
 
 Les champs originaux `PENDING_REVIEW` des formulaires opérateur/checks restent inchangés. La décision d'acceptation est celle des revues `validation.json` / `validation.md`, consolidées dans `ACCEPTANCE.md`, et de la confirmation de l'opérateur dans cette conversation. La revue finale ne réécrit pas ces données originales.
 
@@ -80,7 +80,7 @@ Ces réserves définissent les limites à publier. Elles ne constituent pas de n
 ## Suivi — cleanup et archivage du 8 octobre
 
 Le [cleanup documentaire et l’archivage local](V0_3_0_CLEANUP.md) sont terminés.
-L’[archive vérifiée](../archives/v030-audit-validation-20261008/README.md) conserve
+L’[archive vérifiée](../../validation/2026-10-08-v030/README.md) conserve
 les preuves originales, leurs réserves, les captures CAN et le code exact
 `eb824d7`. Aucun comportement logiciel accepté physiquement n’a changé.
 La préparation de release, les vérifications finales et la publication restent

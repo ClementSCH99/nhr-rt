@@ -5,6 +5,9 @@ Research NHR9300 cyclers. It provides typed instrument access, reusable battery
 test workflows, measurement acquisition, a localhost service for 64-bit
 clients, and a deterministic simulator.
 
+Version **0.3.0** is prepared on `dev`; it has not been published.
+See the [release notes](CHANGELOG.md) for scope, compatibility and limits.
+
 ## Start here
 
 The active documentation has three entry points:
@@ -17,7 +20,7 @@ The active documentation has three entry points:
 3. [Validation status and plan](docs/VALIDATION.md) — what has been tested,
    what remains unverified, the future validation gates and the evidence index.
 
-The v0.3.0 candidate audit is [closed](docs/V0_3_0_AUDIT_CLOSEOUT.md);
+The v0.3.0 candidate audit is [closed](archives/audit/v0.3.0/V0_3_0_AUDIT_CLOSEOUT.md);
 cleanup and evidence retention are recorded in the [archive index](archives/README.md).
 Release preparation and publication remain separate steps.
 Historical validation evidence is kept under [archives](archives/README.md).

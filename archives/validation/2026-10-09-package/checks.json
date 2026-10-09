@@ -1,0 +1,88 @@
+{
+  "artifacts": [
+    {
+      "name": "nhr9300-0.3.0-py3-none-any.whl",
+      "size_bytes": 130285,
+      "sha256": "3cf7fae405d432902e162af8868c9de95c3c33ad906cfa149854353418cb5789"
+    },
+    {
+      "name": "nhr9300-0.3.0.tar.gz",
+      "size_bytes": 217202,
+      "sha256": "0b2c264e96e2c5fb1ac04ee1b59fda3cb2f9692835f2cea3434e276b994823ea"
+    }
+  ],
+  "sdist_examples_and_guides_verified": true,
+  "install_smoke": [
+    {
+      "bits": 32,
+      "version": "0.3.0",
+      "import_from_isolated_environment": true,
+      "monitor_assets": 3,
+      "service_banner": "NHR9300Service/0.3.0",
+      "simulated_service_and_monitor_http": "PASS",
+      "entrypoints_help_passed": [
+        "service",
+        "run",
+        "monitor",
+        "operator",
+        "doctor",
+        "bundle",
+        "capabilities"
+      ]
+    },
+    {
+      "bits": 64,
+      "version": "0.3.0",
+      "import_from_isolated_environment": true,
+      "monitor_assets": 3,
+      "service_banner": "NHR9300Service/0.3.0",
+      "simulated_service_and_monitor_http": "PASS",
+      "entrypoints_help_passed": [
+        "service",
+        "run",
+        "monitor",
+        "operator",
+        "doctor",
+        "bundle",
+        "capabilities"
+      ]
+    }
+  ],
+  "hardware_connected": false,
+  "published": false,
+  "checked_at_utc": "2026-10-09T19:16:43.451186+00:00",
+  "physical_candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+  "source_policy": "Production code unchanged from physical candidate except service banner 0.2 -> 0.3.0; package metadata 0.3.0.",
+  "full_suite": {
+    "passed": 279,
+    "skipped": 2,
+    "duration_s": 192.0
+  },
+  "sdist_rebuilt_wheel_payload_identical": true,
+  "wheel_payload_matches_current_src": true,
+  "ivi_resolution_without_connection": "32-bit .venv32 with comtypes and nhr9300; no IVI connection",
+  "monitor_visual": {
+    "engine": "Edge headless",
+    "fixtures": [
+      "running",
+      "latched",
+      "offline"
+    ],
+    "automated_assertions": "PASS",
+    "screenshots_inspected": true,
+    "screenshots": [
+      {
+        "name": "latched.png",
+        "sha256": "93350b446ec4f18f2a5f98eab629bd71559cdfe1a7232b3547343a04b525a06e"
+      },
+      {
+        "name": "offline.png",
+        "sha256": "dbf2356cb25ca5c16b2f971fade7bb33d0b040faa626ecbd343612b15d71a5b7"
+      },
+      {
+        "name": "running.png",
+        "sha256": "c7421e3e36345d7628face2c930fbe197ea7b448d1f997813c663aa671d92684"
+      }
+    ]
+  }
+}

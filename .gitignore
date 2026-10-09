@@ -27,6 +27,7 @@ readonly-results/
 workflow-results/
 cc-results/
 archives/*.zip
+archives/**/*.zip
 examples/**/*.local.json
 examples/**/*.local.csv
 examples/*.local.json

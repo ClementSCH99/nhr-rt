@@ -19,7 +19,7 @@ justified by the final inventory/reference review.
 - Local documentation links, example references and changed-file diff hygiene
   checked. Candidate source/tests/package metadata remain identical to the
   physically accepted commit.
-- [Verified archive](../archives/v030-audit-validation-20261008/README.md)
+- [Verified archive](../../validation/2026-10-08-v030/README.md)
   contains 774 payload files, nine CAN captures, all campaign reviews and
   diagnostic context, and the exact candidate source snapshot. Every extracted
   payload's size/SHA-256 and ZIP CRC were checked; no divergence.

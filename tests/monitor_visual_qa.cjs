@@ -7,7 +7,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 
 (async () => {
-  const output = path.resolve(".test-temp-monitor-visual");
+  const output = path.resolve(process.env.NHR_QA_OUTPUT_DIR || ".codex_tmp/monitor-visual");
   fs.mkdirSync(output, { recursive: true });
   const browser = await chromium.launch({ headless: true, ...(process.env.NHR_QA_BROWSER_CHANNEL ? { channel: process.env.NHR_QA_BROWSER_CHANNEL } : {}) });
   try {

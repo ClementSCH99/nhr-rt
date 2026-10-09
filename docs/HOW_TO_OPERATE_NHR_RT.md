@@ -1588,7 +1588,7 @@ merge is implied.
 - The October 8 candidate campaign is accepted within its defined scopes.
   General physical 1 Hz response, rapid-fall tracking and maximum-duration
   performance remain unqualified; release publication is still pending. See
-  the [audit closeout](V0_3_0_AUDIT_CLOSEOUT.md) and `VALIDATION.md`.
+  the [audit closeout](../archives/audit/v0.3.0/V0_3_0_AUDIT_CLOSEOUT.md) and `VALIDATION.md`.
 
 Use [Architecture and design](ARCHITECTURE.md) for ownership and rationale,
 [Validation status and plan](VALIDATION.md) for evidence boundaries and future
@@ -1617,11 +1617,11 @@ verify the bench before restarting the service. The software timeout is not
 proof that electrical output has stopped. No physical driver-loss campaign was
 executed during these corrections.
 
-For resolution/test evidence, see [Audit corrections](V0_3_0_AUDIT_CORRECTIONS.md).
+For resolution/test evidence, see [Audit corrections](../archives/audit/v0.3.0/V0_3_0_AUDIT_CORRECTIONS.md).
 
 
 The October 8 follow-up also decouples snapshot acknowledgement from the
 facade/COM lock; validation and fault latching complete synchronously before
 receipt. The candidate `eb824d7` passed 279 software tests (2 hardware skips)
 and the scoped nine-run physical campaign. Preserve the retained limitations
-in the [closeout](V0_3_0_AUDIT_CLOSEOUT.md) when interpreting those results.
+in the [closeout](../archives/audit/v0.3.0/V0_3_0_AUDIT_CLOSEOUT.md) when interpreting those results.

@@ -2,7 +2,7 @@
 
 **Date:** October 8, 2026. **Status:** locally archived and verified; not published.
 
-The evidence ZIP is [`../v030-audit-validation-20261008.zip`](../v030-audit-validation-20261008.zip),
+The evidence ZIP is [`v030-audit-validation-20261008.zip`](v030-audit-validation-20261008.zip),
 19,468,465 bytes (about 19.5 MB). ZIPs remain ignored by Git; this directory
 tracks the inventory, checksum and verification result. Preserve the ZIP itself
 as a separate release asset or backed-up file; a Git clone alone does not contain it.
@@ -38,7 +38,7 @@ and older validation archives were not cleaned or replaced.
 ## Scope and limits
 
 The nine run IDs and their scopes are in the inventory and the
-[audit closeout](../../docs/V0_3_0_AUDIT_CLOSEOUT.md). Watchdog recovery is a
+[audit closeout](../../audit/v0.3.0/V0_3_0_AUDIT_CLOSEOUT.md). Watchdog recovery is a
 second review of the same interrupted run, with independent CAN/operator
 acceptance; no missing final report or hardware verification is reconstructed.
 Synthetic source scope, unqualified electrical timing/thermal channel and COM
@@ -56,7 +56,7 @@ From this directory, check the outer ZIP:
 
 ```powershell
 $expected = (Get-Content .\SHA256SUMS.txt).Split(' ')[0]
-$actual = (Get-FileHash ..\v030-audit-validation-20261008.zip -Algorithm SHA256).Hash
+$actual = (Get-FileHash .\v030-audit-validation-20261008.zip -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Archive checksum mismatch' }
 ```
 
@@ -75,7 +75,7 @@ import zipfile
 from pathlib import Path
 
 inventory = json.loads(Path("manifest.json").read_text(encoding="utf-8-sig"))
-with zipfile.ZipFile(Path("..") / inventory["archive"]) as archive:
+with zipfile.ZipFile(Path(inventory["archive"])) as archive:
     assert archive.testzip() is None
     assert json.loads(archive.read("INDEX.json")) == inventory
     expected_names = {item["path"] for item in inventory["files"]} | {"INDEX.json"}
@@ -92,3 +92,10 @@ with zipfile.ZipFile(Path("..") / inventory["archive"]) as archive:
         assert digest.hexdigest() == item["sha256"]
 print("Archive inventory verified")
 ```
+
+
+## Session directory — October 9
+
+The ZIP and its metadata were moved together into this session directory.
+The ZIP bytes and SHA-256 are unchanged; historical source paths in the index
+remain unchanged. Audit narratives are now under `archives/audit/v0.3.0/`.

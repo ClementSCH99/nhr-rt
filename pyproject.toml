@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nhr9300"
-version = "0.2.0"
+version = "0.3.0"
 description = "Safe, typed Python driver and test runner for NH Research NHR9300 cyclers"
 readme = "README.md"
 requires-python = ">=3.12"

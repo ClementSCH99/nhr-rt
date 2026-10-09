@@ -25,7 +25,7 @@ Functional bench acceptance remains useful evidence. It does not exercise these 
 - Reexecuted the complete existing suite using the project's **32-bit `.venv32`** interpreter: **238 passed, 2 skipped in 144.04 s**. The two hardware tests remained explicitly disabled.
 - Executed **27 targeted diagnostic probes**, using only simulators, localhost HTTP and a deliberately silent test SSE peer. IVI configuration validation constructed a backend without connecting it. Faults were injected with mocks/events, not by interrupting bench equipment.
 - A20 and A21 were reproduced on three executions; the other first 26 probes were reproduced in the final consolidated run. A27 additionally demonstrated the shutdown race through the public HTTP API. A16 disproved a suspected shutdown-thread-join issue.
-- Retained the exact diagnostic recipes in [audit probes](audits/V0_3_0_AUDIT_PROBES.txt) and normalized results in [audit results](audits/V0_3_0_AUDIT_RESULTS.json). These are audit attachments, not added regression tests. Their private-API injections are tied to the baseline above.
+- Retained the exact diagnostic recipes in [audit probes](evidence/V0_3_0_AUDIT_PROBES.txt) and normalized results in [audit results](evidence/V0_3_0_AUDIT_RESULTS.json). These are audit attachments, not added regression tests. Their private-API injections are tied to the baseline above.
 - Temporary output was isolated under `.codex_tmp/deep-audit` and, after OneDrive blocked temporary writes/cleanup, `C:\.codex-playground\nhr-rt-deep-audit`. Bytecode and pytest cache writes were disabled. Temporary execution outputs are not release evidence.
 
 Baseline command:
@@ -42,7 +42,7 @@ Replay the diagnostic attachment into a **fresh** dedicated directory so prior p
 
 ```powershell
 $env:PYTHONDONTWRITEBYTECODE = '1'
-.\.venv32\Scripts\python.exe docs\audits\V0_3_0_AUDIT_PROBES.txt C:\.codex-playground\nhr-rt-deep-audit-replay
+.\.venv32\Scripts\python.exe archives\audit\v0.3.0\evidence\V0_3_0_AUDIT_PROBES.txt C:\.codex-playground\nhr-rt-deep-audit-replay
 # Optional selection, e.g. append A20,A21,A27 to run only those probes.
 ```
 
