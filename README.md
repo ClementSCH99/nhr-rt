@@ -5,7 +5,8 @@ Research NHR9300 cyclers. It provides typed instrument access, reusable battery
 test workflows, measurement acquisition, a localhost service for 64-bit
 clients, and a deterministic simulator.
 
-Version **0.3.0** is prepared on `dev`; it has not been published.
+Version **0.3.0** closes Expansion Phase 2.
+[Release and downloads](https://github.com/ClementSCH99/nhr-rt/releases/tag/v0.3.0).
 See the [release notes](CHANGELOG.md) for scope, compatibility and limits.
 
 ## Start here

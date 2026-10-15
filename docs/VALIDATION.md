@@ -5,12 +5,12 @@ historical evidence. A result applies only to the exact software revision,
 instrument, DUT, profile and conditions named by its evidence. `PASS` in one
 row never authorizes another physical run.
 
-## Current status — 2026-10-09
+## Current status — 2026-10-15
 
 The [audit closeout](../archives/audit/v0.3.0/V0_3_0_AUDIT_CLOSEOUT.md) closes F01–F18 within the
 documented release scope. The physically accepted code is `eb824d7`; package
-0.3.0 is prepared on `dev`, while stable `main` stays at `bac14f7`. Final package
-software suite: **279 passed, 2 hardware-gated skips in 192.00 s**, including
+0.3.0 is integrated into `main`. The final integrated
+software suite: **279 passed, 2 hardware-gated skips in 170.38 s**, including
 **41 audit regression cases**; syntax and diff checks passed. No physical
 connection was made during package preparation.
 
@@ -25,7 +25,9 @@ hardware verification persisted by the service.
 M1–M6 feature scope, deep audit and minimum physical acceptance are closed;
 M6.5 remains excluded. [Cleanup and local evidence archiving](../archives/audit/v0.3.0/V0_3_0_CLEANUP.md)
 are complete. Release notes, package installation and Monitor UI checks are
-complete; integration and publication remain open. Synthetic input
+complete. Final integration/release validation is recorded in the
+[October 15 session](../archives/validation/2026-10-15-release/README.md), with
+[release downloads](https://github.com/ClementSCH99/nhr-rt/releases/tag/v0.3.0). Synthetic input
 scope, COM interruption limits, unqualified thermal channel and electrical
 timing/maximum-duration limits remain explicit in the closeout. Historical
 entries below retain their original baseline and must not override this status.
@@ -512,3 +514,16 @@ with all seven CLI help entry points, packaged assets, simulated service HTTP
 and Monitor HTTP passing. Edge visual fixtures passed and screenshots were
 inspected. The [package session](../archives/validation/2026-10-09-package/README.md)
 retains artifact hashes and QA evidence. No physical IVI/CAN connection occurred.
+
+
+## Final integration and release — 2026-10-15
+
+The user explicitly authorized integration, tag, push and publication. Main was
+fast-forwarded from `bac14f7` to the validated candidate; pre-existing main
+documentation matched the retained `b8d34d6` baseline and was preserved in
+local stash `d57b6ee1421b4c91ccb90a754c3195d918f1346b`. It was not reapplied
+over the newer release documentation. Final code remains the accepted
+`eb824d7` behavior with the 0.3.0 service banner and packaging metadata.
+The [release session](../archives/validation/2026-10-15-release/README.md)
+records the integrated suite and final artifact validation. Previous package
+hashes and pending-publication statements below are dated historical records.

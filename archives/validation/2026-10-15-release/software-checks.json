@@ -1,0 +1,16 @@
+{
+  "date": "2026-10-15",
+  "timezone": "America/Toronto",
+  "integrated_candidate": "f1af17c776b63e9316a30e1723efc0e129255b37",
+  "full_suite": {
+    "passed": 279,
+    "skipped": 2,
+    "duration_s": 170.38,
+    "hardware_opt_in": false
+  },
+  "compileall": "PASS",
+  "diff_check": "PASS",
+  "preserved_main_documentation_stash": "d57b6ee1421b4c91ccb90a754c3195d918f1346b",
+  "preserved_documents_match_retained_baseline": "b8d34d6",
+  "hardware_connected": false
+}

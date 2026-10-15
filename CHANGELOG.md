@@ -1,6 +1,6 @@
 # Release notes
 
-## v0.3.0 — prepared candidate, not yet published
+## v0.3.0 — 2026-10-15
 
 Expansion Phase 2 brings registered remote workflows, service-owned safety and
 evidence, live observability and workflow-scoped external power ceilings.
