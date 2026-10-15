@@ -1,0 +1,48 @@
+{
+  "built_from_commit": "678e15bd36b33624ff80b1e15f219b0a48510b5b",
+  "physical_candidate": "eb824d798082210eaeb07ec5f7890f1573803ba6",
+  "source_policy": "Built from git archive, not editable install or local generated egg-info.",
+  "sdist_rebuilt_wheel_payload_identical": true,
+  "wheel_matches_git_source": true,
+  "install_smoke": [
+    {
+      "bits": 32,
+      "version": "0.3.0",
+      "isolated_import": true,
+      "packaged_assets": 3,
+      "simulator_http_and_monitor": "PASS",
+      "cli_help_passed": 7
+    },
+    {
+      "bits": 64,
+      "version": "0.3.0",
+      "isolated_import": true,
+      "packaged_assets": 3,
+      "simulator_http_and_monitor": "PASS",
+      "cli_help_passed": 7
+    }
+  ],
+  "hardware_connected": false,
+  "assets": [
+    {
+      "name": "nhr9300-0.3.0-py3-none-any.whl",
+      "size_bytes": 130320,
+      "sha256": "1f2bc19e3335adfc6da487edd4bd312e2b0ce1e9119019efe98961f06c3625d3"
+    },
+    {
+      "name": "nhr9300-0.3.0.tar.gz",
+      "size_bytes": 216260,
+      "sha256": "1646b059e6dd3c60e7d0827ff93be1400f189c64389c915ac8ef19c0e379bfa3"
+    },
+    {
+      "name": "v030-audit-validation-20261008.zip",
+      "size_bytes": 19468465,
+      "sha256": "7bfbed485e5d4ee871807058215b858291b21979a0caa8a625a0306375b2dc0f"
+    },
+    {
+      "name": "v030-package-qa-20261009.zip",
+      "size_bytes": 481100,
+      "sha256": "871872bdfc93df88ba48b4d86308607e3a310cf96f042f5f2f58112fdf7646c4"
+    }
+  ]
+}

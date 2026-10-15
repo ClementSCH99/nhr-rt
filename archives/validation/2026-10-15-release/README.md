@@ -18,3 +18,18 @@ Final integrated software suite: **279 passed, 2 hardware-gated skips in
 170.38 s**. Syntax and diff checks passed. [Software check record](software-checks.json).
 Final artifacts are rebuilt from the release source and checked before tagging. No physical NHR/IVI/CAN operation
 is part of this integration session.
+
+
+## Final artifact verification
+
+The [final package checks](package-checks.json) record wheel/sdist creation from
+Git commit `678e15bd36b33624ff80b1e15f219b0a48510b5b`, isolated 32/64-bit installs, all seven CLI help
+commands, packaged assets and simulated service/Monitor HTTP. The sdist
+rebuilds an identical wheel payload. No physical operation was performed.
+The final tag may add this validation record; it does not change package inputs.
+
+[Asset checksums](SHA256SUMS.assets.txt) cover the wheel, source distribution,
+unchanged October 8 physical/October 9 QA ZIPs and the October 15 validation ZIP.
+The release additionally includes `release-provenance-v0.3.0.json` (source/tag
+relationship) and `SHA256SUMS-v0.3.0.txt` for all downloadable payloads.
+Earlier prepared-package hashes remain valid only for their dated artifacts.
