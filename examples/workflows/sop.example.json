@@ -29,6 +29,7 @@
     "source_id": "bms-main",
     "charge_signal": "charge_sop_w",
     "discharge_signal": "discharge_sop_w",
+    "scaling_factor": 1.0,
     "max_age_s": 2.0,
     "min_charge_w": 100.0,
     "min_discharge_w": 100.0,

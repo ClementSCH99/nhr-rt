@@ -11,7 +11,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from .errors import NHRValidationError
 from .instrument import NHR9300
@@ -72,6 +72,7 @@ class AcquisitionCollector:
         "setpoint_voltage_v",
         "setpoint_current_a",
         "setpoint_power_w",
+        "sop_scaled_w",
         "interlocks",
         "error",
     ]
@@ -122,6 +123,7 @@ class AcquisitionCollector:
         self._sink_lock = threading.Lock()
         self._session_sink: CsvMeasurementSink | None = None
         self._session_error: str | None = None
+        self._sop_limit_reader: Callable[[], Mapping[str, Any] | None] | None = None
         self._cached_status: InstrumentStatus | None = None
         self._cached_status_generation: int | None = None
         self._status_read_monotonic: float | None = None
@@ -273,6 +275,12 @@ class AcquisitionCollector:
                 max_interval_s=self._max_interval, overrun_count=self._overrun_count, error=self.error,
             )
 
+    def set_sop_limit_reader(
+        self, reader: Callable[[], Mapping[str, Any] | None],
+    ) -> None:
+        """Bind the service-owned limit snapshot before acquisition starts."""
+        self._sop_limit_reader = reader
+
     def start_session_recording(self, path: Path) -> None:
         """Open a run-owned CSV, independent of collector restarts/observers."""
         with self._sink_lock:
@@ -362,13 +370,19 @@ class AcquisitionCollector:
             self._cached_status_generation = generation
             self._status_read_monotonic = now
         status = self._cached_status
+        direction = status.state.name.lower()
+        sop_scaled_w = None
+        if status.enabled and status.setpoints.power_enabled and self._sop_limit_reader is not None:
+            limit = self._sop_limit_reader()
+            if limit is not None and limit["direction"] == direction:
+                sop_scaled_w = -limit["sop_w"] if direction == "discharge" else limit["sop_w"]
         return {
             "timestamp_utc": measurement.timestamp_utc.isoformat(),
             "monotonic_s": f"{measurement.monotonic_s:.6f}",
             "instrument_id": measurement.instrument_id,
             "routine_id": sample.routine_id,
             "step": sample.step,
-            "state": status.state.name.lower(),
+            "state": direction,
             "voltage_v": measurement.voltage_v,
             "current_a": measurement.current_a,
             "power_w": measurement.power_w,
@@ -380,6 +394,7 @@ class AcquisitionCollector:
             "setpoint_voltage_v": status.setpoints.voltage,
             "setpoint_current_a": status.setpoints.current,
             "setpoint_power_w": status.setpoints.power,
+            "sop_scaled_w": sop_scaled_w,
             "interlocks": sample.interlocks,
             "error": sample.error,
         }

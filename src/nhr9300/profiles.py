@@ -376,7 +376,7 @@ def load_workflow_profile(path: str | Path, *, profile_bytes: bytes | None = Non
         raw_sop = dict(_mapping(root["sop_control"], "sop_control"))
         required_sop = {"source_id", "charge_signal", "discharge_signal",
                         "max_age_s", "min_charge_w", "min_discharge_w", "low_cycles"}
-        optional_sop = {"unit", "charge_value_sign", "discharge_value_sign"}
+        optional_sop = {"unit", "charge_value_sign", "discharge_value_sign", "scaling_factor"}
         if not required_sop <= set(raw_sop) or set(raw_sop) - required_sop - optional_sop:
             raise NHRValidationError(
                 f"sop_control requires {sorted(required_sop)} and permits {sorted(optional_sop)}"
@@ -434,6 +434,9 @@ def validate_workflow_profile(configuration: WorkflowConfiguration, *, hardware:
         if (not isinstance(sop.discharge_value_sign, str) or
             sop.discharge_value_sign not in {"positive", "negative"}):
             raise NHRValidationError("sop_control.discharge_value_sign is invalid")
+        scaling_factor = finite_number(sop.scaling_factor, "sop_control.scaling_factor")
+        if not 0 < scaling_factor <= 1:
+            raise NHRValidationError("sop_control.scaling_factor must be greater than 0 and at most 1")
         if _non_negative(workflow.post_sequence_rest_s, "post_sequence_rest_s") <= 0:
             raise NHRValidationError("SoP control requires post_sequence_rest_s > 0")
     if not limits.approved or not limits.profile_name.strip():
