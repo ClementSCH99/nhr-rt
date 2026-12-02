@@ -3,4 +3,4 @@ include docs/ARCHITECTURE.md
 include docs/HOW_TO_OPERATE_NHR_RT.md
 include docs/VALIDATION.md
 include tests/monitor_visual_qa.cjs
-recursive-include examples *.json *.csv *.md *.py
+recursive-include examples *.json *.csv *.md *.py *.dbc

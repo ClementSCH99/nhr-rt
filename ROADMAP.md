@@ -1,468 +1,217 @@
 # NHR Remote Testing roadmap
 
-**Last updated:** October 15, 2026
-
-**Current release:** v0.3.0 — October 15, 2026
-
-**Current phase:** Expansion Phase 2 closed within the documented acceptance scope; M6.5 excluded.
-
-The [v0.3.0 release](https://github.com/ClementSCH99/nhr-rt/releases/tag/v0.3.0)
-retains package and evidence assets with checksums. Final integration and
-software checks are indexed in the [release session](archives/validation/2026-10-15-release/README.md).
-
-The October 8 [audit closeout](archives/audit/v0.3.0/V0_3_0_AUDIT_CLOSEOUT.md) records the
-accepted candidate `dev` / `eb824d7`, 279 passing software tests (2 hardware
-skips, 41 audit regression cases), and nine scoped physical acceptances.
-F01–F18 have corrections/dispositions and retained limitations. The accepted code and subsequent package preparation have been integrated into
-`main`; M7 audit, acceptance, cleanup and release work are complete within their
-documented scope. [Cleanup/evidence archiving](archives/audit/v0.3.0/V0_3_0_CLEANUP.md)
-preserves the original evidence and limitations.
-The October 5 [readiness comparison](archives/audit/v0.3.0/V0_3_0_READINESS_REVIEW.md) is the
-historical pre-audit assessment.
-
-## Operator consolidation before M6
-
-The accepted [operator consolidation](docs/VALIDATION.md#operator-consolidation--2026-09-14)
-adds run-owned finalized evidence, a guided CLI, read-only HMI improvements and
-an unapproved example catalogue. See the
-[guided operator procedure](docs/HOW_TO_OPERATE_NHR_RT.md#25-use-the-guided-operator-console).
-This work is limited to NHR-RT; CAN-PY automatic finalization/merge remains a
-separate integration dependency. M1-M5 software is implemented; physical
-acceptance remains limited to the documented configurations/campaigns below.
-M6 is implemented on `main` at `a3a0aa1` and passed the 32-bit software suite
-(238 passed, 2 hardware-gated skips). Supervised CAN/BMS and NHR runs show SoP
-power-ceiling changes and a BMS-triggered normal termination; their exact scope
-and limitations are indexed in [VALIDATION.md](docs/VALIDATION.md). This paragraph records the earlier M6 baseline. The October 8 audit and minimum
-physical acceptance supersede its outstanding test work; final release checks
-and publication remain separate gates.
-
-## Product direction
-
-Milestones 1–4 and their Expansion Phase 2 validation campaign are complete for
-the exact reviewed configurations. Operator consolidation preceded M6. The
-[software-only operator exercise](examples/operator-simulation/README.md)
-remains available; neither track extends physical authority or replaces the
-Milestone 5–7 gates below.
-
-Version v0.2.0 closed the first expansion phase. The 32-bit IVI service,
-`NHR9300` safety facade, simulator and supervised workflow engine now support
-the main battery-test routines required for normal bench use. Their software
-behavior and the selected physical workflows were validated through Session 5.
-
-Expansion Phase 2 makes those capabilities safely usable by 64-bit
-applications. Milestones 1–4 established remote orchestration and the read-only
-operator interface without moving hardware authority outside `nhr-rt`.
-Milestone 5 implements the external-safety contract in software. Its full
-physical fault-response qualification remains open. Milestone 6 adds an
-optional workflow-owned SoP operating ceiling; supervised bench runs have
-observed its effect, while physical response-time qualification and Milestone 7
-release validation remain open.
-
-The target system uses shared authority rather than one universal master:
-
-| Responsibility | Owner |
-|---|---|
-| IVI connection, approved workflows, arming, NHR limits, interlocks, derating and final safe state | `nhr-rt` 32-bit service |
-| CAN capture, DBC decoding and publication of timestamped values | CAN-PY |
-| Future orchestration of one combined CAN/NHR session | CAN-PY |
-| Initial NHR monitoring interface | Separate 64-bit web monitor supplied by `nhr-rt` |
-| Multi-source session manifest and portable CAN/NHR evidence layout | CAN-PY |
-
-CAN-PY is not modified or released by this phase. `nhr-rt` publishes the
-external-data contract, examples and a reference snapshot producer so the
-integration can be implemented and validated in the CAN-PY project.
-
-The delivery order intentionally brings runtime observability and the read-only
-monitor immediately after remote workflow execution. This provides useful
-operator visibility and diagnostic evidence early. External interlocks and SoP
-derating follow afterward while the already validated v0.2.0 safety layers
-remain mandatory throughout the phase.
-
-## Safety and compatibility boundaries
-
-The following constraints apply to every milestone:
-
-- The 32-bit `nhr-rt` service remains the only process that owns IVI-COM and a
-  physical NHR connection.
-- All hardware calls continue through `NHR9300`; HTTP clients, interlock
-  adapters and the monitor cannot call a backend directly.
-- The service remains localhost-only. Remote workflow access is not a network
-  authentication boundary.
-- Hardware workflows retain the v0.2.0 gates: approved profiles, exact resource
-  and serial match, safety-limit readback, watchdog, live arm lease, fresh
-  measurements/interlocks, safe cleanup and independent final-state
-  verification.
-- Service, workflow-registry and rule changes require a restart. Hot reload is
-  out of scope.
-- Existing v0.2.0 read endpoints remain compatible. Primitive remote hardware
-  commands are disabled by default and require an explicit local compatibility
-  option.
-- No threshold, freshness allowance or fallback delay is assumed to be safe.
-  Hardware values must be reviewed and approved before supervised tests.
-
-## Milestone 1 — Freeze the service authority contract
-
-**Status:** implementation and planned Phase 2 physical validation complete as
-of August 27, 2026.
-
-### Outcome
-
-The service has an explicit ownership and compatibility model suitable for
-multiple observation clients and future workflow clients.
-
-### Work
-
-1. Document the 32-bit service, 64-bit clients and CAN-PY responsibility split.
-2. Introduce versioned `/api/v1` routes while preserving established v0.2.0
-   read behavior.
-3. Make connection and acquisition ownership service-side. An observer or GUI
-   disconnect must not stop another subscriber or disconnect the instrument.
-4. Classify existing endpoints as read-only, approved-workflow control or
-   primitive compatibility control.
-5. Disable `limits`, `arm`, `command` and the original routine endpoint on
-   physical instruments unless primitive compatibility control is explicitly
-   enabled in the local startup configuration.
-6. Define service shutdown, active-workflow shutdown and restart behavior.
-
-### Done when
-
-- the authority model and endpoint classification are documented;
-- multiple read-only clients can attach and detach independently in simulation;
-- legacy read-only clients remain compatible;
-- primitive physical control is rejected by default;
-- no new energizing path exists before its contract is reviewed.
-
-## Milestone 2 — Approved workflows through the 64-bit client
-
-**Status:** implementation, simulator/separate-process validation and planned
-Phase 2 physical validation complete as of August 27, 2026 for the exact
-archived Tier N/E contracts. This is not approval for another DUT or profile.
-
-### Outcome
-
-A 64-bit program can preflight, start, observe and stop the complete Session 5
-workflow lifecycle without receiving authority to define arbitrary hardware
-commands.
-
-### Workflow registry
-
-The service loads a local, immutable registry at startup. Each entry identifies:
-
-- a stable `workflow_id`;
-- the target instrument;
-- the reviewed local workflow profile;
-- expected resource and serial identity;
-- a bundle digest covering the workflow JSON and referenced dynamic CSV files.
-
-The client requests a known `workflow_id` and the digest it expects. The service
-rejects unknown, changed, unapproved or mismatched bundles.
-
-Hardware start uses two independent gates:
-
-1. remote workflow execution is enabled in the local service configuration;
-2. the client provides the explicit per-run operator acknowledgement.
-
-### API direction
-
-- `GET /api/v1/instruments/{id}/workflows`
-- `POST /api/v1/instruments/{id}/workflow-runs/preflight`
-- `POST /api/v1/instruments/{id}/workflow-runs`
-- `GET /api/v1/instruments/{id}/workflow-runs/{run_id}`
-- `POST /api/v1/instruments/{id}/workflow-runs/{run_id}/stop`
-
-### Work
-
-1. Separate the reusable Session 5 lifecycle from CLI-owned backend creation so
-   it can run on the instrument already owned by the service.
-2. Add an asynchronous run state machine with one active workflow per
-   instrument.
-3. Make workflow runs service-owned rather than tied to one HTTP request.
-4. Expose current stage, current step, termination target, available progress,
-   accumulated Ah/Wh, report location and final result.
-5. Make stop idempotent and distinguish a controlled workflow stop from an
-   emergency fallback.
-6. Extend `NHRServiceClient` with typed methods for the versioned workflow API.
-7. Preserve profile, dynamic-input and final-state evidence in the run report.
-
-### Done when
-
-- a separate 64-bit process completes preflight and a simulated multi-stage
-  workflow through the service;
-- modified workflow or CSV bytes are rejected;
-- a second workflow cannot start on the same instrument;
-- client loss does not silently transfer hardware ownership;
-- stop, failure, interruption and service shutdown all converge on a verified
-  safe state.
-
-## Milestone 3 — Runtime observability contract
-
-**Status:** implementation, focused/software validation and planned Phase 2
-physical validation complete as of August 27, 2026.
-
-### Outcome
-
-Read-only applications can obtain one coherent view of a running test without
-polling unrelated internal objects or owning the hardware connection.
-
-### Runtime snapshot
-
-The consolidated snapshot includes:
-
-- instrument connection, state and output status;
-- latest NHR measurement and freshness;
-- acquisition health and evidence path;
-- active workflow, stage, step and termination information;
-- determinate progress only when the contract supports it;
-- charge/discharge Ah and Wh;
-- external-source freshness and interlock results;
-- effective power limits and active alerts.
-
-When progress cannot be calculated truthfully, the API reports the current
-metric and target without inventing a percentage.
-
-### Event stream
-
-Publish versioned, bounded SSE events for:
-
-- `measurement`;
-- `workflow`;
-- `interlock`;
-- `limit`;
-- `alert`.
-
-Slow subscribers may lose intermediate display updates but cannot block
-acquisition or safety processing. Abnormal acquisition and handler errors
-remain observable; normal disconnects do not create error tracebacks.
-
-### API direction
-
-- `GET /api/v1/instruments/{id}/runtime`
-- `GET /api/v1/instruments/{id}/events`
-
-### Done when
-
-- snapshot and event schemas are documented and tested;
-- multiple clients can observe the same instrument independently;
-- reconnect and shutdown remain bounded and interruptible;
-- a slow or disconnected viewer cannot affect the workflow.
-
-## Milestone 4 — Read-only 64-bit web monitor
-
-**Status:** implementation, software/visual QA and planned Phase 2 physical
-validation complete as of August 27, 2026. The monitor remained read-only and
-did not acquire hardware authority during supervised physical tests.
-
-### Outcome
-
-The operator has a simple local page for monitoring an NHR test without using
-PowerPanel as the primary live display.
-
-### Work
-
-1. Add a separate `nhr9300-monitor` process running in 64-bit Python and using
-   only the public `NHRServiceClient` contract.
-2. Keep monitor dependencies optional and separate from the 32-bit IVI service.
-3. Serve all web assets locally; no CDN or internet connection is required.
-4. Display:
-   - voltage, current and power;
-   - charge/discharge capacity and energy;
-   - NHR state and measurement freshness;
-   - active workflow, stage, condition and progress;
-   - interlocks, heartbeat, active SoP ceiling and alerts;
-   - bounded rolling V/I/P trends.
-5. Keep the v0.3.0 interface strictly read-only. It has no connect, disconnect,
-   preflight, start, stop, setpoint or emergency-stop control.
-
-### Done when
-
-- the page works offline from a standard 64-bit environment;
-- displayed values and alerts match API fixtures and simulator behavior;
-- visual QA covers the intended desktop viewport and stale/error states;
-- opening, refreshing or closing the monitor does not change NHR state.
-
-## Milestone 5 — External fail-closed interlocks
-
-**Status:** software implementation and simulator validation complete as of
-September 9, 2026. Real CAN/BMS integration, threshold approval and physical
-stop-time validation remain future supervised gates.
-
-The CAN-PY-facing retry, compatibility, publisher and reference-producer
-contracts were hardened and validated in software on September 10, 2026.
-
-### Outcome
-
-`nhr-rt` can make start and runtime safety decisions from decoded external data
-while CAN-PY remains responsible only for CAN acquisition and decoding.
-
-### External snapshot contract
-
-One snapshot contains:
-
-- `source_id`;
-- monotonically increasing sequence number;
-- UTC timestamp from the source data, not the forwarding time;
-- transport/source health;
-- decoded numeric values in documented SI units.
-
-The service records its own monotonic receive time. Cross-process correlation
-uses UTC; local freshness and expiry use the service monotonic clock. Missing,
-unhealthy, out-of-order, invalid or stale required data fails closed.
-
-### Rule model
-
-Approved workflows declare typed rules rather than arbitrary expressions:
-
-- minimum, maximum or range comparison;
-- pre-start, runtime or both;
-- required source and signal;
-- maximum age;
-- optional reviewed stability duration.
-
-Runtime violations latch until the workflow ends. No automatic restart or
-automatic interlock reset is allowed.
-
-The first vertical slice proves all three safety classes:
-
-1. an isolation permissive that blocks start;
-2. a cell-temperature or pack-voltage trip during a run;
-3. loss of a required heartbeat or signal.
-
-The selected response is a controlled stop first. If the instrument does not
-reach the defined safe state within a locally configured and validated bound,
-`nhr-rt` escalates to `emergency_stop`.
-
-### API direction
-
-- `PUT /api/v1/instruments/{id}/external-sources/{source_id}/snapshot`
-- `GET /api/v1/instruments/{id}/interlocks`
-
-### Done when
-
-- rule and snapshot validation pass focused automated tests;
-- start is refused with missing, stale or unsafe required inputs;
-- runtime loss requests a controlled stop and latches the cause;
-- delayed or failed controlled cleanup triggers the bounded emergency fallback;
-- reports preserve source identity, freshness, rule results and stop cause.
-
-## Milestone 6 — Dynamic SoP power envelope
-
-### Outcome
-
-Fresh BMS power capability can restrict NHR operation dynamically without
-weakening approved static limits.
-
-### Contract
-
-- Charge and discharge power availability are normalized to positive magnitudes
-  in watts; the workflow declares the source unit and directional sign when
-  the BMS publishes another convention.
-- SoP control is declared by each approved workflow. It requires named charge
-  and discharge signals, maximum source age, directional minimum values,
-  consecutive low control cycles and a positive `post_sequence_rest_s`.
-- The effective power constraint is the minimum of the approved stage and
-  workflow ceilings, NHR safety limit and fresh external SoP value.
-- A new SoP value may raise or lower the effective constraint, but it can never
-  exceed the approved ceilings.
-- The dynamic envelope changes operating control/limiting values; it does not
-  rewrite the approved NHR safety limits.
-- A missing, invalid, rejected, unhealthy, stale or zero SoP requests an
-  immediate transition to the approved final rest. A positive SoP below the
-  directional minimum for the configured number of 1 Hz control cycles takes
-  the same path. No active stage resumes in that run.
-- The output is disabled and verified before final rest. A failed or delayed
-  transition uses the approved emergency fallback. The run ends `stopped` with
-  the SoP cause and skipped stages recorded; it never reports `passed`.
-- SoP is an operating constraint. External safety interlocks retain their
-  independent latching and stop policy.
-
-### Work
-
-1. Define the power-envelope provider independently of CAN transport.
-2. Apply the effective limit to CC, CCCV, constant-power and dynamic-profile
-   stages without changing their primary regulation mode.
-3. Keep ordinary SoP updates within the active NHR mode. Measure real NHR
-   write/readback latency before any hardware cadence claim.
-4. Record source, requested, approved and applied values for every material
-   limit change.
-5. Extend the simulator to exercise rising, falling, missing and stale SoP.
-
-### Done when
-
-- simulation demonstrates reduction and restoration of the power ceiling;
-- applied setpoints never exceed the workflow, hardware or external ceiling;
-- legacy current- and power-regulation tests do not regress;
-- stale SoP produces the documented stop behavior and evidence.
-
-### M6.5 — BMS-requested charge current (excluded from Phase 2)
-
-**Disposition — October 5, 2026:** deferred by the operator because it requires
-hardware setup changes. It is outside Expansion Phase 2 and is not a v0.3.0
-release requirement.
-
-A later, separately approved stage type will use a BMS current request as its
-charge setpoint. It may reuse M6's transport-independent numeric source reader,
-freshness handling, service-owned setpoint authority and evidence. Its current
-policy, CV interaction and stage termination are outside M6.
-
-## Milestone 7 — Integrated validation and v0.3.0 release
-
-### Software and simulator validation
-
-- registry and bundle-digest validation;
-- double-gate and primitive-control rejection;
-- workflow job state, exclusivity, stop and restart behavior;
-- external value, timestamp, order, freshness and rule validation;
-- SoP clamping and regulation-mode compatibility;
-- subscriber lifecycle, bounded queues, EOF and reconnect behavior;
-- monitor functional and visual QA;
-- separate 32-bit service and 64-bit client/monitor process tests;
-- full regression suite with environmental cleanup failures reported separately.
-
-### Supervised physical validation
-
-Physical work remains gated by reviewed profiles, an operator at the bench and
-an accessible emergency stop. The intended sequence is:
-
-1. remote preflight without energizing;
-2. short approved workflow launched by the 64-bit client;
-3. unsafe isolation permissive blocking start;
-4. temperature or voltage trip requesting controlled stop;
-5. measurable SoP reduction under approved static limits;
-6. heartbeat loss and bounded emergency fallback;
-7. simultaneous web monitoring without interference;
-8. cleanup plus independent reconnect confirming output off, watchdog off and
-   all channels/setpoints disabled or zeroed.
-
-Evidence includes exact profiles and digests, external snapshots, event
-chronology, workflow reports, CSVs, monitor captures and independently observed
-final state.
-
-### Release gate
-
-Version v0.3.0 is published only after:
-
-- architectural review;
-- explicit approval of profiles, thresholds and timing values;
-- automated and supervised acceptance evidence;
-- operator confirmation of physical behavior;
-- documentation and archive review;
-- separate authorization to commit, tag, push and publish the release.
-
-## Explicit limitations
-
-- The reference 64-bit snapshot producer validates the `nhr-rt` boundary, but
-  does not prove the real DBC → CAN-PY → BMS chain.
-- Real CAN integration and any CAN-PY branch work are planned and validated in
-  the CAN-PY project.
-- CAN temperature is not accepted as a real interlock until signal identity,
-  units, timestamps, min/max aggregation and the physical sensor chain are
-  verified.
-- The initial monitor does not control tests. GUI-based control is considered
-  only after the read-only interface and remote workflow API have accumulated
-  representative field evidence.
-- PowerPanel remains available for vendor diagnostics and independent checks
-  until replacement behavior is validated and formally accepted.
-
-Completed v0.2.0 behavior and evidence remain indexed in the
-[validation record](docs/VALIDATION.md) and
-[archive registry](archives/README.md).
+- **Active phase** · Phase 3
+- **Current release** · v0.3.0
+- **Target release** · v0.4.0
+
+Version 0.4.0 aims to let an operator prepare, monitor and complete a test on one
+cycler from a local web interface, then retrieve the source files and, for a
+combined test, the merged CSV. The [Phase 3 contract](docs/PHASE_3_CONTRACT.md)
+defines the requirements and acceptance criteria. Each milestone has a
+demonstrable outcome and can be implemented in a dedicated thread.
+
+| Milestone | Outcome | Dependencies |
+| --- | --- | --- |
+| M0 · Architecture and acceptance scenarios | Reviewed process interfaces, data decisions and test scenarios · Complete | Roadmap review |
+| M1 · Bench access | One entry point for CAN-only, NHR-only and combined operation · Complete | M0 |
+| M2 · Live monitoring, plots and SoP | Measurements, freshness and selected signals on a common timeline | M1 |
+| M3 · Captures | Independent captures and coordinated startup with recovery from partial failure | M1 |
+| M4 · Profiles and workflow | Preview, preflight, start, resume and stop an approved workflow | M1, plus M3 for the combined test |
+| M5 · Session folder and merge | Test record, sources and merged CSV available after a test | M3 and M4 |
+| M6 · Operator testing and refactoring | End-to-end operator trial and verified improvements | M2 through M5 |
+| M7 · Validation and release | Verified version pair and v0.4.0 publication after evidence review | M6 |
+
+## M0 · Architecture and acceptance scenarios
+
+**Status · Complete (2026-12-02).** The
+[M0 decision record](docs/PHASE_3_M0_ARCHITECTURE.md) pins the initial
+NHR-RT/CAN-PY revisions and records the interface inventory, state
+transitions, operator flow, acceptance scenarios and supervised bench scope.
+
+**Architecture.** Host a separate 64-bit operator app in NHR-RT. It
+starts or attaches to independent engine processes and owns the operator
+session record. CAN-PY owns acquisition, BMS publication and CAN evidence.
+The 32-bit NHR-RT service owns the cycler, workflow control, bench protections
+and NHR evidence. Each engine owns its capture lifecycle and manifests.
+
+**Post-processing.** Confirmed on 2026-12-02. The automatic workflow merge uses
+the exact run's NHR session recording and the linked closed CAN capture.
+A pair of finalized manual captures supports an on-demand CSV and access to
+the originals. M5 adds offline source resolution for archived evidence.
+
+**Verification.** Reviewed the available interfaces and the design for
+success, partial capture start, ambiguous responses, reopening and failed
+finalization. Engine behavior and bench outcomes are verified in M1-M7.
+
+## M1 · Common entry point and bench access
+
+**Status · Complete (2026-12-02).** The three modes passed in simulation,
+and the operator exercised each mode on the physical bench. See the
+[bench simulation instructions](examples/bench-simulation/README.md) and
+[validation record](docs/VALIDATION.md#phase-3-m1-bench-access--2026-12-02).
+
+**Implementation.** Build the first working view from the common launcher.
+Display CAN-PY and NHR-RT availability, the cycler inventory and the selected
+cycler's configuration and capabilities. Select one cycler per session and
+keep its commands and files associated with that selection while it is active.
+Display connection errors, incompatible versions and unavailable capabilities.
+
+**Exit verification.** Use the same entry point with simulated sources in
+CAN-only mode with NHR stopped, NHR-only mode with CAN stopped, and combined
+mode. Check identity and capabilities with two simulated cyclers in the
+inventory, then simulate losing one source. Demonstrate correct cycler
+selection and basic monitoring of the available source. Review the view
+with the operator before adding test controls.
+
+## M2 · Live monitoring, plots and SoP
+
+**Implementation.** Display NHR voltage, current and power, and the last
+received value, available unit and freshness of each signal published by
+CAN-PY. Add signal selection, zoom, time navigation, cursor readings and a
+return to live view. Reuse the NHR snapshot and events. Refresh from a
+snapshot after a reconnect or missed events. Bound memory use and plotting
+workload.
+
+Measure the browser's effective live refresh under normal bench traffic.
+Aim for updates about once per second in the operator view.
+
+When SoP is active, show the direction, the BMS limit used at the DUT, the
+requested power setpoint, the applied power setpoint and measured power.
+Identify the basis of the displayed limit when SoP is scaled. The
+SoP-limiting indicator uses the service's decision and accounts for the
+approved ceiling before SoP is applied. Another ceiling may already
+constrain the requested power.
+
+**Exit verification.** Replay timestamped CAN and NHR streams at different
+rates, with gaps, stale values and reconnection. Check alignment at the
+cursor, navigation and return to live view under the load and duration
+chosen in M0. In simulation, check charge, discharge, scaling, a binding SoP
+limit, a tighter non-SoP ceiling and a lost SoP signal. Have an operator try
+the first version of the plots. Repeat the SoP scenario from web-based
+workflow launch in M6 and M7.
+
+## M3 · Independent and coordinated captures
+
+**Implementation.** Keep monitoring available before and after capture. Each
+source exposes start and stop requests, actual state, timestamps, files and
+its manifest. A coordinated start tracks the IDs of the captures created by
+that request. If only one starts, request its stop, check the result with
+the engine and show both outcomes. Report an unconfirmed stop explicitly.
+Any pre-existing capture remains under independent operator control. The
+engines handle file rotation and workflow evidence closure.
+
+**Exit verification.** In each independent mode, monitor, start a capture,
+stop it and open the original files and manifest. Exercise a successful
+coordinated start, failure on either side, an unconfirmed stop, a late
+response, a repeated request and a pre-existing capture. Check which
+captures actually started and stopped by ID. Start a simulated workflow
+using the existing NHR-RT client during a manual NHR capture, then compare
+both sets of files and manifests after stopping in either order. Verify that
+stopping CAN capture leaves BMS publication active during the run.
+
+## M4 · Profile preview and workflow control
+
+**Implementation.** List approved profiles for the selected cycler. Bind the
+preview to the same profile ID and digest used for preflight and start.
+Show the step order, setpoints and units, termination conditions, thresholds
+and CSV profile curve. Reuse the registry data and NHR-RT's interpretation
+of the profile.
+
+Connect preflight and its blockers, explicit start confirmation, current-step
+monitoring and the stop control for the run or sequence. After reopening
+the interface, recover the same run from the service state and the session's
+stored link. Display the stop request, terminal result and final cycler
+verification separately. Early completion of the active step is desirable
+if the existing NHR-RT commands preserve step identity, engine priorities
+and the operator audit trail. Decide at the milestone review.
+
+**Exit verification.** Compare static and CSV profile previews with their
+approved bundles. Verify rejection of a modified bundle and display of
+preflight blockers. With simulated CAN, start capture before preflight,
+confirm start once, close and reopen the browser, recover the same run and
+stop it. Exercise an ambiguous start response, a repeated stop and failed or
+unknown final verification. If early step completion is included, check
+the audit trail and a race with sequence stop or a step transition.
+
+## M5 · Session folder and merge
+
+**Implementation.** Link the DUT, cycler, exact profile and digest, IDs,
+result, source files and manifests in the session record. Record the
+merge option at launch. When enabled, wait for the exact sources to
+finalize, including CAN capture closure if it is still running. Add a
+post-test merge action. Reuse CAN-PY's merge engine and its rules for scope, UTC overlap,
+freshness, signs and units. Use the exact run's session recording by default.
+Allow on-demand merge of a finalized manual capture pair. Support post-test
+workflow merging from verified archived evidence with the NHR service
+stopped. Keep the CSV and its report as derived files. Show waiting, running,
+success and error states.
+
+**Exit verification.** Check both orders of finalization and reopening the
+interface before the last file is available. Verify automatic generation
+with the option enabled and on-demand generation with it disabled. Compare
+a reference session-scope dataset with the existing CAN-PY tool's result.
+Verify a manual-pair merge and a workflow merge with the NHR service stopped.
+Exercise a stopped run with finalized evidence, an unfinalized recording, an
+inconsistent manifest, no overlap and a retry after failure. Check linkage
+to the exact run and access to the originals in each case.
+
+## M6 · Operator testing, refactoring and iteration
+
+**First pass.** Have an operator work through the full simulated test, from
+selecting the bench to opening the merged CSV. Ask them to recover an active
+run and request a stop, then recover the files after a capture or merge
+failure. Observe hesitation, hard-to-read information and unnecessary
+navigation.
+
+**Second pass.** Address the priorities identified in the trial. Revisit
+signal selection, SoP readability, the cursor and time navigation, and how
+the interface surfaces preflight, stop and files. Consolidate adapters, state
+transitions and duplicated components where integration exposed a need.
+Repeat the scenarios on the revised version and record validated improvements
+and deferred work.
+
+**Exit verification.** All five contract scenarios pass with the revised
+interface in simulation, with screenshots and files as evidence. The
+operator validates the essential workflows on the intended bench display.
+Resolve blocking issues. Use the iterations to refine layout, labels and
+plot interactions. Changes to ownership, safety rules, required data or
+acceptance criteria require review of the contract and affected scenarios.
+
+## M7 · Integrated validation and v0.4.0 release
+
+**Software and packaging.** Run both repositories' test suites and the
+cross-repository simulation scenarios against identified versions. Install
+the candidate packages in isolated Windows 32-bit and 64-bit environments.
+Check the entry point and local web assets, then repeat the operator flows
+from that installation. Retain the versions, configuration, results and
+evidence. Document startup, recovery, stop and file retrieval.
+
+**Supervised bench test.** Demonstrate independent operation and the
+combined test on one cycler with a configuration, DUT and profile approved
+for the tests. For the combined test, start CAN capture before preflight,
+observe SoP, close and reopen the interface during the run, request a stop,
+check the final result and retrieve the evidence and CSV. Inject faults in
+simulation. Any bench fault injection requires explicit approval for the
+scenario. Record the scope and limits of the tests, including any
+unavailable verification.
+
+| Contract acceptance criterion | Validated in | Candidate evidence |
+| --- | --- | --- |
+| Independent operation | M1, M2, M3 | Live view and source files from the same entry point in CAN-only and NHR-only modes |
+| Combined test | M2, M3, M4 | CAN capture before preflight, run ID, SoP display and NHR measurements |
+| Partial coordinated capture start | M3 | Final states of both sources, ID of the capture stopped and workflow evidence lifecycle |
+| Recovery and stop | M4 | Same run ID after reopening, stop request, terminal result and cycler verification |
+| Post-processing | M5 | Session record, originals, manifests, workflow CSVs produced automatically and on demand, and manual-pair CSV produced on demand |
+
+**Exit verification.** Record the observed result for each criterion and the
+tested CAN-PY and NHR-RT version pair. Verify that the publication artifacts
+match the validated candidate and obtain release approval. Repeat affected
+checks on any corrected candidate before publication.
+
+## Starting implementation
+
+Continue with M2 using the baseline from M0 and the operator feedback from M1.
+For each milestone's implementation thread, carry forward its goal, the
+agreed interfaces and the expected demonstration. Record the observed
+result, evidence and decisions that carry into later milestones. Revisit
+the v1.0.0 direction at the start of that phase.

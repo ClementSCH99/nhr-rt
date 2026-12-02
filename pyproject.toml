@@ -25,6 +25,8 @@ test = [
 nhr9300-service = "nhr9300.service:main"
 nhr9300-run = "nhr9300.cli:main"
 nhr9300-monitor = "nhr9300.monitor:main"
+nhr9300-bench = "nhr9300.bench:main"
+nhr9300-can-feed = "nhr9300.bench_can:main"
 nhr9300-operator = "nhr9300.operator:main"
 nhr9300-doctor = "nhr9300.diagnostics:doctor_main"
 nhr9300-bundle = "nhr9300.diagnostics:bundle_main"
@@ -34,7 +36,10 @@ nhr9300-capabilities = "nhr9300.diagnostics:capabilities_main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-nhr9300 = ["monitor_assets/*.html", "monitor_assets/*.css", "monitor_assets/*.js"]
+nhr9300 = [
+    "monitor_assets/*.html", "monitor_assets/*.css", "monitor_assets/*.js",
+    "bench_assets/*.html", "bench_assets/*.css", "bench_assets/*.js",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

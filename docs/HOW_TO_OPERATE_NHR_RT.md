@@ -29,6 +29,7 @@ Use the guide by task:
 - service configuration and Python client: sections 6-17;
 - monitor and physical preparation: sections 18-24;
 - guided operator console: section 25;
+- Phase 3 bench launcher and CAN/NHR observation: [bench simulator guide](../examples/bench-simulation/README.md);
 - CAN/BMS external snapshots: section 26;
 - finalized evidence and downstream merge: section 27;
 - troubleshooting: section 21.
@@ -67,6 +68,7 @@ observers/requesters. Several consequences follow:
 | Serve several 64-bit clients | `nhr9300-service` | Persistent 32-bit owner with HTTP API |
 | Remotely start only reviewed workflows | Service workflow registry | Client selects an immutable local workflow by ID and digest |
 | Observe consolidated live state | `NHRServiceClient.runtime()` or monitor | Read-only status, measurements, limits, alerts and workflow state |
+| Observe CAN, NHR or both in one browser | `nhr9300-bench` | Source discovery, selected cycler, live observations and operator session record |
 | Consume live updates | `client.events()` | SSE stream; suitable for UI, not durable evidence |
 | Prove what happened | Terminal `report.json` and referenced CSVs | Durable run evidence |
 

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
+import math
 import queue
 import threading
 import time
@@ -14,6 +16,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import urlparse
@@ -67,6 +70,7 @@ SERVICE_CAPABILITIES = [
     "external_snapshot_publication",
     "runtime_events",
     "runtime_snapshot",
+    "instrument_capabilities",
     "controlled_service_shutdown",
 ]
 
@@ -311,6 +315,9 @@ class InstrumentManager:
         self.instruments: dict[str, ManagedInstrument] = {}
         self.config_path = config_path
         self.listen_url = listen_url
+        self.config_sha256 = hashlib.sha256(
+            json.dumps(config, sort_keys=True, default=str).encode("utf-8")
+        ).hexdigest()
         output_dir = Path(str(config.get("output_dir", "runs")))
         self.output_dir_diagnostic = check_output_directory(output_dir)
         backend_names: dict[str, str] = {}
@@ -574,6 +581,7 @@ class InstrumentManager:
                 "last_error": None,
             }
         sample = managed.collector.latest
+        capabilities = managed.instrument.cached_capabilities()
         acquisition = to_jsonable(managed.collector.state())
         safety = managed.instrument.observability_state()
         workflow = (
@@ -640,6 +648,10 @@ class InstrumentManager:
                 "max_age_s": safety["measurement_max_age_s"],
                 "value": measurement,
             },
+            "capabilities": None if capabilities is None else {
+                key: value if math.isfinite(value) else None
+                for key, value in to_jsonable(capabilities).items()
+            },
             "acquisition": {
                 "active": acquisition["active"],
                 "health": "error" if acquisition["last_error"] else "ok",
@@ -694,13 +706,17 @@ class InstrumentManager:
         except KeyError as exc:
             raise NHRValidationError(f"Unknown instrument: {instrument_id}") from exc
 
-    def inventory(self) -> list[dict[str, Any]]:
+    def inventory(self, *, cached: bool = False) -> list[dict[str, Any]]:
         result = []
         for instrument_id, managed in self.instruments.items():
             try:
-                status = managed.instrument.read_status()
-                result.append(_status_payload(status))
+                status = (managed.instrument.cached_status() if cached
+                          else managed.instrument.read_status())
             except Exception:
+                status = None
+            if status is not None:
+                result.append(_status_payload(status))
+            else:
                 result.append(
                     {
                         "instrument_id": instrument_id,
@@ -712,7 +728,14 @@ class InstrumentManager:
         return result
 
     def configuration(self) -> dict[str, Any]:
+        try:
+            build = version("nhr9300")
+        except PackageNotFoundError:
+            build = None
         return {
+            "engine": "nhr9300",
+            "build": build,
+            "config_sha256": self.config_sha256,
             "config_file": str(self.config_path) if self.config_path else None,
             "listen_url": self.listen_url,
             "api_versions": ["v1"],
@@ -826,8 +849,12 @@ class NHRRequestHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(encoded)))
-        self.end_headers()
-        self.wfile.write(encoded)
+        try:
+            self.end_headers()
+            self.wfile.write(encoded)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError) as exc:
+            self.close_connection = True
+            LOGGER.debug("Client closed the HTTP response for %s: %s", self.path, exc)
 
     @staticmethod
     def _require_body_fields(
@@ -909,7 +936,8 @@ class NHRRequestHandler(BaseHTTPRequestHandler):
             self._require_local_request()
             instrument_id, action, run_id = self._route()
             if action == "inventory":
-                self._send(HTTPStatus.OK, self.manager.inventory())
+                cached = urlparse(self.path).query == "cached=1"
+                self._send(HTTPStatus.OK, self.manager.inventory(cached=cached))
                 return
             if action == "configuration":
                 self._send(HTTPStatus.OK, self.manager.configuration())

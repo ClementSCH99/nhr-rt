@@ -5,6 +5,48 @@ historical evidence. A result applies only to the exact software revision,
 instrument, DUT, profile and conditions named by its evidence. `PASS` in one
 row never authorizes another physical run.
 
+## Phase 3 M1 bench access — 2026-12-02
+
+Tested the M1 working tree based on NHR-RT `97a8ba2` (package metadata
+`0.3.0`) with CAN-PY `e49c6e19679547815d27296975fca104dabbd3c0`
+(`0.1.0`). The Edge acceptance run used the 64-bit launcher, a separate
+64-bit virtual CAN worker with the [fixture DBC](../examples/bench-simulation/bench.dbc),
+and the 32-bit NHR service with two simulators at 5 and 10 Hz.
+
+| Check | Observed result |
+| --- | --- |
+| CAN only | With NHR stopped, the worker decoded PackVoltage and PackCurrent and the bench displayed their values and units. |
+| NHR only | With CAN stopped, the bench listed both cyclers and showed their distinct rates. Connecting sim-2 displayed voltage, current, power and effective capabilities. Sim-1 stayed disconnected. |
+| Combined and source loss | Both feeds appeared under the same session. Reloading preserved the session ID and selected cycler. Terminating the CAN simulator removed its samples while sim-2 continued updating. |
+| Compatibility | A listener reporting CAN snapshot contract 7.0 was flagged as incompatible and left running. Automated tests also checked an absent capability, same-origin access and restoration from the session record. |
+| Software regression | 291 tests passed with the 32-bit interpreter. The two hardware-gated tests were skipped. The browser run loaded the local assets from the staged 0.3.0 wheel. |
+
+The [simulation procedure](../examples/bench-simulation/README.md) is ready
+for the operator view review.
+
+**Operator observation at the bench (2026-12-02).** The operator reported
+live feedback in CAN-only, NHR-only and combined modes with a CANtact
+adapter and the IVI service for nhr-79503. The local observation folder
+contains three closed operator session records and one NHR surveillance
+CSV. The NHR-only record confirms the cycler connection about 4.6 seconds
+after the request. The operator saw an earlier UI timeout and reported
+aborted HTTP response writes in the CAN and NHR consoles. The connection
+response handling was corrected and checked with a simulated lost reply.
+The operator also requested a steadier refresh and a later UI review.
+This observation covered M1 bench access. Physical workflow execution,
+capture, merge and final-state verification have their own acceptance
+scenarios.
+
+**M1 closeout (2026-12-02).** The final 32-bit software regression run
+passed 294 tests with 2 hardware-gated skips. Edge replayed all three
+modes with the pinned CAN-PY simulator and two NHR cyclers. The session
+survived a reload, the NHR acquisition path belonged to the selected
+cycler, and NHR values continued after CAN was stopped. The wheel
+contained both new console entry points, the existing monitor entry
+point and all bench web assets. The revised response-timeout handling
+was verified in simulation. A physical retest of that correction remains
+part of later bench validation.
+
 ## Current status — 2026-10-15
 
 The [audit closeout](../archives/audit/v0.3.0/V0_3_0_AUDIT_CLOSEOUT.md) closes F01–F18 within the

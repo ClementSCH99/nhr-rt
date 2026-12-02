@@ -82,9 +82,13 @@ class MonitorRequestHandler(BaseHTTPRequestHandler):
         *,
         include_body: bool = True,
     ) -> None:
-        self._send_headers(status, content_type, len(body))
-        if include_body:
-            self.wfile.write(body)
+        try:
+            self._send_headers(status, content_type, len(body))
+            if include_body:
+                self.wfile.write(body)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError) as exc:
+            self.close_connection = True
+            LOGGER.debug("Client closed the HTTP response for %s: %s", self.path, exc)
 
     def _send_json(
         self,

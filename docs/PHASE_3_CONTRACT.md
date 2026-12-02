@@ -1,42 +1,66 @@
-# Contrat de la Phase 3 — NHR-RT et CAN-PY
+# Phase 3 contract — NHR-RT and CAN-PY
 
-L’objectif de la v0.4.0 est de préparer, suivre et terminer un essai sur un seul cycler depuis une interface web locale, avec les données CAN et NHR prêtes pour le post-traitement.
+The goal for v0.4.0 is to prepare, monitor and complete a test on one
+cycler from a local web interface, with CAN and NHR data ready for
+post-processing.
 
-L’interface orchestre la session opérateur. CAN-PY reste responsable de l’acquisition CAN et de ses fichiers. NHR-RT reste responsable du cycler, des workflows, des protections et de la vérification de l’état final.
+The interface orchestrates the operator session. CAN-PY owns CAN acquisition
+and its files. NHR-RT owns the cycler, workflows, protections and final-state
+verification.
 
-## Périmètre de la v0.4.0
+## v0.4.0 scope
 
-| Fonction | Contrat |
+| Feature | Contract |
 | --- | --- |
-| Accès au banc | Un point d’entrée ouvre l’interface web locale. CAN-PY et NHR-RT peuvent être utilisés seuls ou ensemble. L’opérateur peut sélectionner un cycler à la fois, accéder aux configurations et aux informations déjà disponibles, et consulter la configuration et les capacités du NHR sélectionné. |
-| Suivi en direct | Le NHR affiche au minimum la tension, le courant et la puissance. Le volet CAN affiche la dernière valeur reçue et la fraîcheur de chaque signal diffusé par CAN-PY. L’opérateur choisit les signaux à tracer. Il peut zoomer, naviguer dans le temps et lire les valeurs au curseur. Les deux sources utilisent une référence temporelle commune lorsqu’elles sont actives ensemble. |
-| Visibilité du SoP | Lorsque le SoP est actif, l’interface affiche la limite BMS dans la direction active, la consigne demandée par le workflow, la consigne appliquée au NHR et la mesure réelle. Elle indique quand le SoP est la limite qui contraint le cycler. |
-| Captures CAN et NHR | L’opérateur peut observer chaque source sans capture manuelle, puis démarrer et arrêter les captures indépendamment ou les démarrer ensemble. Si une seule capture démarre lors d’une demande groupée, l’orchestrateur demande l’arrêt de la capture qu’il vient de lancer, affiche l’erreur et vérifie le résultat de l’arrêt. Une capture indépendante déjà en cours reste sous le contrôle de l’opérateur. Chaque capture conserve ses fichiers sources, ses horodatages et son manifeste. Les preuves d’un workflow NHR suivent leur propre cycle de vie. |
-| Exécution du workflow | L’opérateur choisit un profil approuvé, consulte le préflight et ses blocages, confirme le lancement et suit l’étape en cours. L’arrêt d’un workflow ou d’une séquence en cours est obligatoire. L’interface affiche distinctement la demande d’arrêt, le résultat terminal et la vérification finale du cycler. Après réouverture de l’interface, l’opérateur retrouve le run en cours. La fin anticipée de l’étape active est souhaitée si l’interface peut reprendre la commande NHR-RT existante avec les mêmes règles et la même trace opérateur. |
-| Dossier de session et CSV fusionné | La fiche identifie le DUT, le cycler, le profil exact, le résultat et les fichiers disponibles. Si l’option de fusion est sélectionnée au lancement, le CSV fusionné est généré automatiquement dès que les sources requises sont finalisées. La fusion peut aussi être lancée après l’essai. Elle reprend les conventions actuelles de CAN-PY. Son état et ses erreurs sont visibles, et les fichiers originaux restent disponibles. |
-| Aperçu des profils | Avant le lancement, l’opérateur peut lire la séquence, les consignes, les unités, les conditions de fin, les seuils et la courbe d’un profil CSV. La duplication et l’édition graphique relèvent de la direction v1.0.0. |
+| Bench access | One entry point opens the local web interface. CAN-PY and NHR-RT can be used independently or together. The operator can select one cycler at a time, access existing configurations and information, and view the selected NHR's configuration and capabilities. |
+| Live monitoring | The NHR view displays at least voltage, current and power. The CAN view shows the latest received value and freshness of each signal published by CAN-PY. The operator can choose signals to plot, zoom, navigate in time and read values at the cursor. Both sources use a common time reference when active together. |
+| SoP visibility | When SoP is active, the interface displays the BMS limit in the active direction, the setpoint requested by the workflow, the setpoint applied to the NHR and the actual measurement. It indicates when SoP constrains the cycler. |
+| CAN and NHR captures | The operator can monitor each source without starting a manual capture, start and stop captures independently, or start them together. If only one capture starts after a coordinated request, the orchestrator requests a stop for the capture it just started, displays the error and verifies the stop result. A pre-existing independent capture stays under operator control. Each capture preserves its source files, timestamps and manifest. NHR workflow evidence follows its own lifecycle. |
+| Workflow execution | The operator selects an approved profile, reviews preflight and its blockers, confirms the start and monitors the current step. The interface must allow the operator to stop an active workflow or sequence. It displays the stop request, terminal result and final cycler verification separately. When the operator reopens the interface, they can recover the active run. Early completion of the active step is desirable if the interface can reuse the existing NHR-RT command with the same rules and operator audit trail. |
+| Session folder and merged CSV | The session record identifies the DUT, cycler, exact profile, result and available files. If the merge option is selected at launch, the merged CSV is generated automatically as soon as the required sources are finalized. The operator can also start the merge after the test. It follows current CAN-PY conventions. The interface shows merge status and errors and provides access to the original files. |
+| Profile preview | Before launch, the operator can review the sequence, setpoints, units, termination conditions, thresholds and the curve of a CSV profile. Duplication and graphical editing are part of the proposed v1.0.0 direction. |
 
-## Critères d’acceptation de la v0.4.0
+## v0.4.0 acceptance criteria
 
-- **Utilisation indépendante.** Depuis le même point d’entrée, une session CAN seule et une session NHR seule permettent chacune le suivi en direct et la récupération des fichiers de la source.
-- **Essai combiné.** Sur un seul cycler, l’opérateur sélectionne un workflow existant, démarre la capture CAN avant le préflight, puis lance et suit l’essai. Avec le SoP actif, il peut lire à l’écran la consigne demandée, la consigne appliquée et la mesure réelle.
-- **Capture groupée partielle.** Si une source échoue au démarrage, l’interface signale laquelle, demande l’arrêt de la capture qu’elle vient de lancer et indique son état final. Une capture préexistante et les preuves du workflow suivent leur propre cycle de vie.
-- **Reprise et arrêt.** Après fermeture et réouverture de l’interface pendant un run, l’opérateur retrouve le même run et peut en demander l’arrêt. Le résultat terminal et l’état de la vérification du cycler sont consultables.
-- **Post-traitement.** Les originaux et les manifestes sont accessibles depuis la session. Le CSV fusionné est produit automatiquement lorsque l’option est activée et peut être généré à la demande après une session lorsque l’option est désactivée.
+- **Independent operation.** From the same entry point, a CAN-only session and
+  an NHR-only session each support live monitoring and retrieval of their
+  source files.
+- **Combined test.** On one cycler, the operator selects an existing
+  workflow, starts CAN capture before preflight, then starts and monitors
+  the test. With SoP active, the operator can see the requested setpoint,
+  the applied setpoint and the actual measurement.
+- **Partial coordinated capture start.** If one source fails to start, the
+  interface identifies it, requests a stop for the capture it just started
+  and shows its final state. A pre-existing capture and workflow evidence
+  follow their own lifecycles.
+- **Recovery and stop.** After closing and reopening the interface during
+  a run, the operator can recover the same run and request a stop. The
+  terminal result and cycler verification status are available for review.
+- **Post-processing.** The source files and manifests are accessible from
+  the session. The merged CSV is generated automatically when the option
+  is enabled and can be generated on demand after a session when the option
+  is disabled.
 
-## Direction v1.0.0 à revalider
+## Proposed v1.0.0 direction
 
-Ces objectifs orientent l’architecture. Le périmètre sera revalidé au début du développement de la v1.0.0.
+These goals guide the architecture. Review the scope again when v1.0.0
+development starts.
 
-| Objectif | Direction retenue |
+| Goal | Direction |
 | --- | --- |
-| Transfert de l’environnement | Transférer l’environnement du PC de travail vers un PC de banc et le répliquer sur plusieurs postes. Chaque banc dispose de sa configuration. Une procédure de mise en service permet de remettre l’ensemble à un ingénieur formé. |
-| Création et approbation des workflows | Créer ou dupliquer une séquence dans une vue lisible, vérifier les paramètres et lancer une simulation. La même personne peut créer et approuver. Un bouton calcule ou vérifie l’empreinte SHA-256 du profil et de ses CSV. L’approbation est une action explicite associée à cette empreinte. Une modification du contenu appelle une nouvelle revue. |
-| Historique et traçabilité | Retrouver les essais par DUT, essai ou campagne et accéder aux logs et fichiers sources. Quelques métadonnées permettent une comparaison rapide. La relecture avancée et la comparaison détaillée de courbes restent des options ultérieures. |
-| Essais ponctuels | Privilégier un workflow court, borné et rapide à vérifier pour démontrer un comportement ou explorer une limite. Un mode manuel complet et la modification de consignes à la volée restent hors du périmètre proposé si ce parcours couvre le besoin. |
+| Environment transfer | Move the environment from the development PC to a bench PC and replicate it across multiple workstations. Each bench has its own configuration. A commissioning procedure supports handover to a trained engineer. |
+| Workflow authoring and approval | Create or duplicate a sequence in a readable view, review its parameters and run a simulation. The same person can author and approve. Provide a button to compute or verify the SHA-256 digest of the profile and its CSV files. Approval is an explicit action linked to that digest. A content change requires another review. |
+| History and traceability | Find tests by DUT, test or campaign, and open logs and source files. A small set of metadata supports quick comparisons. Advanced replay and detailed plot comparisons are candidates for later releases. |
+| One-off tests | Prefer a short, bounded workflow that is quick to verify when demonstrating behavior or exploring a limit. If that workflow meets the need, a full manual mode and live setpoint editing remain outside the proposed scope. |
 
-## Organisation des dépôts
+## Repository organization
 
-La v0.4.0 conserve deux dépôts et livre un point d’entrée commun. Une version de CAN-PY et une version de NHR-RT sont testées ensemble. L’orchestrateur s’appuie sur les interfaces des deux moteurs.
+Version 0.4.0 keeps two repositories and delivers one common entry point.
+A specific CAN-PY version and a specific NHR-RT version are tested together.
+The orchestrator uses the interfaces of both engines.
 
-Le monorepo reste une option si les tests croisés, les mises à jour ou le transfert sur un autre poste restent difficiles. Les deux moteurs s’exécutent dans des processus distincts, quelle que soit l’organisation du code. La portabilité se mesure à la capacité de reproduire l’environnement du banc avec ses versions et sa configuration.
+A monorepo remains an option if cross-repository testing, updates or
+migration to another PC remain difficult. The engines run in separate
+processes under either repository structure. Portability is measured by
+the ability to reproduce the bench environment with its versions and
+configuration.

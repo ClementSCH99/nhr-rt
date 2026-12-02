@@ -295,6 +295,10 @@ class NHR9300:
             self._capabilities = self._call(self._backend.read_capabilities)
         return self._capabilities
 
+    def cached_capabilities(self) -> Capabilities | None:
+        """Return the effective capabilities from the current connection."""
+        return self._capabilities if self._connected else None
+
     def read_status(self) -> InstrumentStatus:
         self._require_connected()
         raw = self._call(self._backend.read_status)

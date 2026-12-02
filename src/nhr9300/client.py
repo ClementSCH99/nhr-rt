@@ -58,6 +58,7 @@ class RuntimeSnapshot(TypedDict, total=False):
     generated_at_utc: str
     instrument: dict[str, Any]
     measurement: dict[str, Any]
+    capabilities: dict[str, float | None] | None
     acquisition: dict[str, Any]
     workflow: dict[str, Any]
     totals: dict[str, float | None]
@@ -68,6 +69,9 @@ class RuntimeSnapshot(TypedDict, total=False):
 
 
 class ServiceConfiguration(TypedDict, total=False):
+    engine: str
+    build: str | None
+    config_sha256: str
     api_versions: list[str]
     contracts: dict[str, str]
     capabilities: list[str]

@@ -35,6 +35,7 @@ No service handler, client, monitor, workflow or adapter may bypass the
 | Workflow engine | validated stages, run exclusivity, cooperative stop, totals, manifests and cleanup | arbitrary client commands |
 | 64-bit client | typed requests and observations through `/api/v1` | IVI-COM, shared acquisition or final safe-state authority |
 | Monitor | read-only presentation of `runtime()` | connect, preflight, start, stop or setpoints |
+| Bench application | engine discovery and launch, durable session binding and operator requests to connect the selected cycler | IVI-COM, cycler acquisition or test control |
 | CAN-PY / BMS adapter | CAN acquisition, DBC decoding, source timestamps and health, bounded snapshot forwarding, CAN evidence | NHR control, NHR CSV or physical safety authority |
 | Operator / test owner | DUT limits, profile approval, stop policy, physical setup and per-run authorization | software-inferred approval |
 
@@ -63,6 +64,7 @@ there is no hot reload.
 | `service` | Local HTTP/SSE adapter and lifetime owner of instruments, collectors and run controllers. |
 | `client` | Dependency-free public client, external snapshot publisher and managed SSE observer for standard 64-bit Python. |
 | `observability`, `monitor` | Cached runtime snapshots, bounded event fan-out and localhost-only read-only UI. Observability is isolated from acquisition and safety timing. |
+| `bench`, `bench_can` | Separate 64-bit loopback launcher and CAN-PY feed process. The launcher polls cached NHR status and binds each session to a cycler and engine configuration. The feed owns CAN reception and uses CAN-PY for DBC decoding. |
 | `operator` | Guided console that prepares a temporary config, launches service/monitor processes and makes uncertain-start recovery explicit. |
 | `cli`, `diagnostics` | Standalone runner plus non-connecting config, output-directory and bundle inspection commands. |
 | `qualification` | Explicit physical qualification helpers. These encode test mechanics, not authorization. |

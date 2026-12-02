@@ -9,6 +9,9 @@ Version **0.3.0** closes Expansion Phase 2.
 [Release and downloads](https://github.com/ClementSCH99/nhr-rt/releases/tag/v0.3.0).
 See the [release notes](CHANGELOG.md) for scope, compatibility and limits.
 
+Phase 3 development is tracked in the [roadmap](ROADMAP.md). To try the
+bench launcher on `dev`, follow the [bench simulator guide](examples/bench-simulation/README.md).
+
 ## Start here
 
 The active documentation has three entry points:

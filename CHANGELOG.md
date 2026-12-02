@@ -1,5 +1,15 @@
 # Release notes
 
+## Unreleased — Phase 3
+
+- M1 adds `nhr9300-bench`, a local web launcher for CAN-only, NHR-only and
+  combined observation. It selects one cycler per session, saves the
+  operator context, and displays source availability, measurements and
+  selected-cycler capabilities.
+- `nhr9300-can-feed` runs CAN-PY reception and DBC decoding in a separate
+  process. See the [bench simulator guide](examples/bench-simulation/README.md)
+  for configuration, launch controls and file locations.
+
 ## v0.3.0 — 2026-10-15
 
 Expansion Phase 2 brings registered remote workflows, service-owned safety and

@@ -1,0 +1,19 @@
+{
+  "sessions_root": "../../runs/bench-simulation/sessions",
+  "can": {
+    "url": "http://127.0.0.1:9420",
+    "command": [
+      "../../../can-py-dev/.venv-dev/Scripts/python.exe",
+      "-u", "-m", "nhr9300.bench_can", "--simulate", "bench.dbc", "--port", "9420"
+    ],
+    "expected_build": "0.1.0"
+  },
+  "nhr": {
+    "url": "http://127.0.0.1:9300",
+    "command": [
+      "../../.venv32/Scripts/python.exe",
+      "-u", "-m", "nhr9300.service", "--config", "service.json", "--port", "9300"
+    ],
+    "expected_build": "0.3.0"
+  }
+}

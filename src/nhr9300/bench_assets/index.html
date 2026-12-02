@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NHR-RT Bench</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script defer src="/assets/app.js"></script>
+</head>
+<body>
+  <header>
+    <div><span class="brand">NHR-RT</span><h1>Bench access</h1></div>
+    <p id="session-status">Checking for an open session…</p>
+  </header>
+  <main>
+    <section aria-labelledby="sources-heading">
+      <h2 id="sources-heading">Sources</h2>
+      <div class="grid sources">
+        <article>
+          <div class="row"><h3>CAN-PY</h3><span id="can-state" class="state">Checking</span></div>
+          <p id="can-details"></p><p id="can-message" class="message"></p>
+          <button id="can-launch" hidden>Start CAN worker</button>
+        </article>
+        <article>
+          <div class="row"><h3>NHR-RT</h3><span id="nhr-state" class="state">Checking</span></div>
+          <p id="nhr-details"></p><p id="nhr-message" class="message"></p>
+          <button id="nhr-launch" hidden>Start NHR service</button>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="setup-heading" class="setup">
+      <h2 id="setup-heading">Operator session</h2>
+      <form id="setup">
+        <label>Mode
+          <select id="mode">
+            <option value="can">CAN only</option>
+            <option value="nhr">NHR only</option>
+            <option value="combined" selected>CAN + NHR</option>
+          </select>
+        </label>
+        <label id="cycler-field">Cycler<select id="cycler"></select></label>
+        <label>DUT<input id="dut" maxlength="256" autocomplete="off"></label>
+        <label>Test context<input id="context" maxlength="256" autocomplete="off"></label>
+        <button type="submit" id="open" class="primary" disabled>Open session</button>
+      </form>
+      <div id="active-actions" class="actions" hidden>
+        <button id="connect" class="primary">Connect selected cycler</button>
+        <button id="close">Close session</button>
+      </div>
+      <p id="action-error" class="error" role="alert" hidden></p>
+    </section>
+
+    <div class="grid monitoring">
+      <section id="nhr-panel" aria-labelledby="nhr-heading">
+        <h2 id="nhr-heading">Selected cycler</h2>
+        <p id="cycler-summary"></p>
+        <dl id="cycler-config" class="facts"></dl>
+        <div class="metrics">
+          <div>Voltage<strong id="voltage">—</strong></div>
+          <div>Current<strong id="current">—</strong></div>
+          <div>Power<strong id="power">—</strong></div>
+        </div>
+        <p id="measurement" class="message"></p>
+        <h3>Effective capabilities</h3>
+        <dl id="capabilities" class="facts"></dl>
+      </section>
+      <section id="can-panel" aria-labelledby="can-heading">
+        <h2 id="can-heading">CAN feed</h2>
+        <p id="can-feed-status"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Signal</th><th scope="col">CAN ID</th><th scope="col">Value</th><th scope="col">Unit</th></tr></thead>
+            <tbody id="signals"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
