@@ -30,6 +30,7 @@ class SoPConfiguration:
     unit: str = "W"
     charge_value_sign: str = "positive"
     discharge_value_sign: str = "positive"
+    scaling_factor: float = 1.0
 
 
 class SoPTerminalRest(Exception):
@@ -68,6 +69,7 @@ class SoPController:
         minimum = config.min_charge_w if mode == OperatingState.CHARGE else config.min_discharge_w
         reading = dict(self.source.numeric_signal(config.source_id, signal, config.max_age_s))
         reading["unit"] = config.unit
+        reading["scaling_factor"] = config.scaling_factor
         expected_sign = (config.charge_value_sign if mode == OperatingState.CHARGE
                          else config.discharge_value_sign)
         reading["expected_sign"] = expected_sign
@@ -82,6 +84,8 @@ class SoPController:
         if not math.isfinite(value):
             self._terminal("signal_out_of_range", reading)
         reading["normalized_w"] = value
+        value *= config.scaling_factor
+        reading["scaled_w"] = value
         if value <= 0:
             self._terminal("sop_zero_or_negative", reading)
         return reading, value, minimum
@@ -93,6 +97,7 @@ class SoPController:
         })
 
     def _terminal(self, reason: str, reading: dict[str, Any]) -> None:
+        self._current_limit = None
         self.fault = {"reason": reason, "reading": dict(reading),
                       "low_cycles": self._low_count, "stage": self._stage}
         self._record("terminal_rest_requested", **self.fault)
@@ -135,6 +140,7 @@ class SoPController:
         self._applied = None
         self._low_count = 0
         self._next_tick = None
+        self._current_limit = None
         self._profile_point = None
 
     def end_stage(self) -> None:
@@ -219,6 +225,7 @@ class SoPController:
 
     def snapshot(self) -> dict[str, Any]:
         return {"configured": True, "source_id": self.configuration.source_id,
+                "scaling_factor": self.configuration.scaling_factor,
                 "control_rate_hz": 1.0, "fault": self.fault,
                 "current_limit": self._current_limit, "events": list(self.events)}
 

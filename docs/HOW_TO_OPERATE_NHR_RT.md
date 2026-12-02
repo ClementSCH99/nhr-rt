@@ -1537,10 +1537,28 @@ authorize a new run or reset an external safety interlock.
 `sop_control` defaults to positive watts for both source signals. For a BMS
 publishing negative charge and positive discharge power in kW, set
 `"unit": "kW"`, `"charge_value_sign": "negative"` and
-`"discharge_value_sign": "positive"`. The controller converts each raw value
-to a positive magnitude in watts before comparing it with `min_charge_w`,
-`min_discharge_w` and the approved power ceilings. A value with the wrong sign
-is invalid. The report retains both the raw source value and `normalized_w`.
+`"discharge_value_sign": "positive"`. A value with the wrong sign is invalid.
+
+The optional `sop_control.scaling_factor` multiplies both directional SoP values
+after normalization to watts. It must be greater than zero and at most one,
+and defaults to `1.0`. When the BMS reports pack-level SoP for a four-module
+series pack, use `0.25` for one module, `0.5` for two, or `0.75` for three.
+For example, a discharge SoP of 100 kW becomes 25 kW with `0.25`.
+
+`min_charge_w` and `min_discharge_w` are in watts at the DUT. The controller
+uses the scaled SoP for these thresholds and for the operating power ceiling.
+The approved stage, workflow and NHR ceilings still apply in full. The
+report records the raw source value, `normalized_w` before scaling, and
+`scaled_w` after scaling.
+
+The measurement CSV records the controller's latest scaled SoP in
+`sop_scaled_w` while charge or discharge is enabled under SoP control.
+The value is positive for charge and negative for discharge to match the
+measured power convention. The field is blank when no SoP limit is active.
+`setpoint_power_w` records the instrument's power setpoint magnitude, which
+can be lower than the scaled SoP magnitude.
+CAN-PY carries these fields into a merge as `nhr_sop_scaled_w` and
+`nhr_setpoint_power_w`.
 
 ## 27. Consume finalized evidence
 

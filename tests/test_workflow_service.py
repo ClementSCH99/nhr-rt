@@ -18,7 +18,7 @@ import nhr9300.routines as routines_module
 import nhr9300.sequences as sequences_module
 import nhr9300.workflow_runs as workflow_runs_module
 from nhr9300.client import NHRServiceClient
-from nhr9300.errors import NHRError, NHRPolicyError
+from nhr9300.errors import NHRError, NHRPolicyError, NHRValidationError
 from nhr9300.service import build_server
 from nhr9300.types import OperatingState
 from nhr9300.workflow_registry import WorkflowBundle, WorkflowRegistry
@@ -1220,8 +1220,17 @@ def test_sop_zero_jumps_to_final_rest_and_records_stopped_outcome(tmp_path) -> N
         server.server_close()
 
 
-def test_sop_zero_blocks_start_before_output_can_be_enabled(tmp_path) -> None:
+@pytest.mark.parametrize(
+    ("charge_w", "reason"),
+    [(0.0, "sop_zero_or_negative"), (100.0, "sop_below_start_minimum")],
+)
+def test_sop_below_threshold_blocks_start_before_output_can_be_enabled(
+    tmp_path, charge_w, reason,
+) -> None:
     profile = _sop_profile(tmp_path / "workflow.json")
+    data = json.loads(profile.read_text(encoding="utf-8"))
+    data["sop_control"]["scaling_factor"] = 0.25
+    profile.write_text(json.dumps(data), encoding="utf-8")
     config = _config(tmp_path, profile)
     server, manager = build_server(config, port=0, announce=False)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -1229,8 +1238,8 @@ def test_sop_zero_blocks_start_before_output_can_be_enabled(tmp_path) -> None:
     host, port = server.server_address
     client = NHRServiceClient(f"http://{host}:{port}")
     try:
-        _publish_sop(client, 1, 0.0)
-        with pytest.raises(NHRError, match="sop_zero_or_negative"):
+        _publish_sop(client, 1, charge_w)
+        with pytest.raises(NHRError, match=reason):
             client.start_workflow(
                 "sim-remote", request_id=str(uuid.uuid4()),
                 workflow_id="approved-rest-v1",
@@ -1396,6 +1405,7 @@ def test_sop_low_or_stale_finishes_in_final_rest(
 ) -> None:
     profile = _sop_profile(tmp_path / "workflow.json", duration_s=4.0)
     data = json.loads(profile.read_text(encoding="utf-8"))
+    data["sop_control"]["scaling_factor"] = 0.25
     if fault == "stale":
         data["sop_control"]["max_age_s"] = 1.7
     profile.write_text(json.dumps(data), encoding="utf-8")
@@ -1432,7 +1442,7 @@ def test_sop_low_or_stale_finishes_in_final_rest(
             while not instrument.connected or instrument.read_status().state.name != "CHARGE":
                 assert time.monotonic() < deadline
                 time.sleep(0.02)
-            _publish_sop(client, 2, 25.0)
+            _publish_sop(client, 2, 100.0)
         final = client.wait_workflow("sim-remote", run["run_id"], timeout_s=10,
                                      poll_interval_s=0.05)
         assert final["state"] == "stopped"
@@ -1441,6 +1451,7 @@ def test_sop_low_or_stale_finishes_in_final_rest(
         assert report["sop_control"]["fault"]["reason"] == expected
         if fault == "low":
             assert report["sop_control"]["fault"]["low_cycles"] == 2
+            assert report["sop_control"]["fault"]["reading"]["scaled_w"] == 25.0
         assert report["final_safe_state_verified"] is True
         assert report["emergency_fallback_used"] is False
         assert report["sequence_result"]["stages"][-1]["state"] == "passed"
@@ -1629,14 +1640,24 @@ def test_discharge_sop_limits_power_then_duration_runs_final_rest(tmp_path) -> N
 
 
 @pytest.mark.parametrize(
-    ("mode", "expected_w"), [("charge", 250.0), ("discharge", 120.0)]
+    ("mode", "factor", "normalized_w", "expected_w"),
+    [
+        ("charge", None, 250.0, 250.0),
+        ("discharge", None, 120.0, 120.0),
+        ("charge", 0.5, 250.0, 125.0),
+        ("discharge", 0.5, 120.0, 60.0),
+    ],
 )
-def test_sop_signed_kw_is_normalized_before_power_limit(tmp_path, mode, expected_w) -> None:
+def test_sop_signed_kw_is_normalized_before_power_limit(
+    tmp_path, mode, factor, normalized_w, expected_w,
+) -> None:
     profile = _sop_profile(tmp_path / "workflow.json", duration_s=0.5)
     data = json.loads(profile.read_text(encoding="utf-8"))
     data["sop_control"].update(
         unit="kW", charge_value_sign="negative", discharge_value_sign="positive"
     )
+    if factor is not None:
+        data["sop_control"]["scaling_factor"] = factor
     data["stages"][0]["mode"] = mode
     data["stages"][0]["voltage_v"] = 100 if mode == "charge" else 80
     profile.write_text(json.dumps(data), encoding="utf-8")
@@ -1664,13 +1685,34 @@ def test_sop_signed_kw_is_normalized_before_power_limit(tmp_path, mode, expected
         applied = [event for event in report["sop_control"]["events"]
                    if event["kind"] == "limit_applied"]
         assert applied[0]["applied_power_w"] == expected_w
-        assert applied[0]["source"]["normalized_w"] == expected_w
+        assert applied[0]["source"]["normalized_w"] == normalized_w
+        assert applied[0]["source"]["scaled_w"] == expected_w
         assert applied[0]["source"]["value"] == (-0.25 if mode == "charge" else 0.12)
+        assert report["sop_control"]["scaling_factor"] == (1.0 if factor is None else factor)
+        files = {item["role"]: item["path"] for item in final["recording"]["files"]}
+        expected_csv_w = -expected_w if mode == "discharge" else expected_w
+        for role in ("session_measurements", "workflow_sequence"):
+            with Path(files[role]).open(encoding="utf-8", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            assert {float(row["sop_scaled_w"]) for row in rows if row["sop_scaled_w"]} == {
+                expected_csv_w
+            }
+            assert all(not row["sop_scaled_w"] for row in rows if row["state"] != mode)
     finally:
         server.shutdown()
         thread.join(timeout=2)
         manager.close()
         server.server_close()
+
+
+@pytest.mark.parametrize("factor", [0, -0.25, 1.01, True, "0.25", None])
+def test_sop_profile_rejects_invalid_scaling_factor(tmp_path, factor) -> None:
+    profile = _sop_profile(tmp_path / "workflow.json")
+    data = json.loads(profile.read_text(encoding="utf-8"))
+    data["sop_control"]["scaling_factor"] = factor
+    profile.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(NHRValidationError, match=r"sop_control\.scaling_factor"):
+        WorkflowBundle.load(profile, hardware=False)
 
 
 def test_sop_signed_kw_wrong_charge_sign_fails_before_start(tmp_path) -> None:

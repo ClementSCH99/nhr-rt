@@ -454,6 +454,7 @@ class InstrumentManager:
                 ),
                 external_interlocks=managed.external_interlocks,
             )
+            managed.collector.set_sop_limit_reader(managed.workflow_controller.active_sop_limit)
             managed.event_broker = RuntimeEventBroker(
                 managed.instrument.instrument_id,
                 subscriber_queue_size=int(config.get("event_queue_size", 100)),
